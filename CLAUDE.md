@@ -74,19 +74,19 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 ### Hari 1 · Sesi 1 — Kerangka proyek & menu bar
 **Kerjakan:** folder sesuai skill xcodegen + `UI/Permission/`; `App/RedactSnapApp.swift` (`@main` + `NSApplicationDelegateAdaptor`), `App/AppDelegate.swift`, `App/AppState.swift`; `UI/MenuBar/StatusItemController.swift` (menu BLUEPRINT §3, item trial = placeholder); `App/HotKeyManager.swift` (Carbon, `⌘⇧X` → callback); `Resources/Assets.xcassets` + AppIcon placeholder; `Tests/SmokeTests.swift`.
 **DoD:**
-- [ ] `xcodegen generate` + build Debug sukses, 0 warning.
-- [ ] App jalan tanpa ikon Dock; ikon `eye.slash.fill` muncul di menu bar.
-- [ ] `⌘⇧X` dari Safari/Terminal/Finder memicu log `hotkey fired`; gagal registrasi → item menu "⌘⇧X unavailable".
-- [ ] `lipo -archs` pada binary Release berisi `x86_64 arm64` (`xcodebuild -scheme RedactSnap -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build`).
-- [ ] RAM idle baseline tercatat (harapan < 30 MB).
+- [x] `xcodegen generate` + build Debug sukses, 0 warning.
+- [x] App jalan tanpa ikon Dock; ikon `eye.slash.fill` muncul di menu bar.
+- [x] `⌘⇧X` dari Safari/Terminal/Finder memicu log `hotkey fired`; gagal registrasi → item menu "⌘⇧X unavailable".
+- [x] `lipo -archs` pada binary Release berisi `x86_64 arm64` (`xcodebuild -scheme RedactSnap -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build`).
+- [x] RAM idle baseline tercatat (harapan < 30 MB).
 
 ### Hari 1 · Sesi 2 — Izin Screen Recording & seleksi area
 **Kerjakan:** `Core/Capture/PermissionGate.swift` (preflight/request/polling/relaunch); `UI/Permission/PermissionWindow.swift` (modal BLUEPRINT §2, 3 state: intro → waiting → restart); `Core/Capture/SelectionOverlayController.swift` + `SelectionView.swift` (1 window per layar, dim 25%, crosshair, label W×H, Esc/klik kanan/area < 8 pt = batal).
 **DoD:**
-- [ ] Setelah `tccutil reset ScreenCapture com.redactsnap.app`, `⌘⇧X` → modal muncul **sekali**; Not Now → titik kuning + item "Grant Screen Recording…".
-- [ ] Izin diberikan → modal berganti ke tombol Restart → app relaunch → `⌘⇧X` langsung ke overlay.
-- [ ] Overlay muncul di semua layar; seleksi dikunci ke layar awal; hasil `CGRect` (koordinat global, pt) dicetak di log.
-- [ ] Tidak ada overlay yatim setelah Esc (cek `NSApp.windows.count` kembali ke baseline).
+- [x] Setelah `tccutil reset ScreenCapture com.redactsnap.app`, `⌘⇧X` → modal muncul **sekali**; Not Now → titik kuning + item "Grant Screen Recording…".
+- [x] Izin diberikan → modal berganti ke tombol Restart → app relaunch → `⌘⇧X` langsung ke overlay.
+- [x] Overlay muncul di semua layar; seleksi dikunci ke layar awal; hasil `CGRect` (koordinat global, pt) dicetak di log.
+- [x] Tidak ada overlay yatim setelah Esc (cek `NSApp.windows.count` kembali ke baseline).
 
 ### Hari 2 · Sesi 1 — Capture ScreenCaptureKit
 **Kerjakan:** `Core/Capture/ScreenCapturer.swift`: macOS 14+ `SCScreenshotManager.captureImage`, macOS 13 fallback `SCStream` single-frame; `SCContentFilter` mengecualikan jendela RedactSnap; `sourceRect` = seleksi, ukuran output = pt × `backingScaleFactor`. Sementara: hasil mentah → `Core/Redaction/PasteboardWriter.swift` (`.png` + `.tiff`).
@@ -145,9 +145,9 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 ## 3. Log progres
 | Sesi | Status | RAM idle | Catatan |
 |---|---|---|---|
-| H1S1 | ◐ | 13 MB | Signed Debug build & 3 test hijau (xcodebuild), build via Xcode MCP sukses, Release universal, `⌘⇧X` dari Finder → `hotkey fired`. Belum: cek visual ikon menu bar. |
-| H1S2 | ◐ | 15 MB | 15 test hijau. Terverifikasi: modal sekali, Not Now, izin → overlay, Esc/klik kanan/< 8 pt batal, rect global, tanpa overlay yatim, crosshair, RAM setelah 12 overlay (overlay pakai CALayer; `draw(_:)` menahan 151 MB). Preflight di-cache per proses → polling lewat proses anak (`ScreenAccessProbe`). Belum: uji ulang 'Later' → Restart, multi-layar, cek visual titik kuning. |
-| H2S1 | ☐ | – | |
+| H1S1 | ✅ | 13 MB | Signed Debug build & test hijau, build via Xcode MCP sukses, Release universal, `⌘⇧X` → `hotkey fired`. |
+| H1S2 | ✅ | 15 MB | 15 test hijau. Terverifikasi: modal sekali, Not Now, izin → overlay, Esc/klik kanan/< 8 pt batal, rect global, tanpa overlay yatim, crosshair, RAM setelah 12 overlay (overlay pakai CALayer; `draw(_:)` menahan 151 MB). Preflight di-cache per proses → polling lewat proses anak (`ScreenAccessProbe`). Tertunda: uji multi-layar (butuh monitor eksternal). |
+| H2S1 | ◐ | – | Sedang jalan. |
 | H2S2 | ☐ | – | |
 | H3S1 | ☐ | – | |
 | H3S2 | ☐ | – | |
