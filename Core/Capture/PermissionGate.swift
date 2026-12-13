@@ -4,7 +4,14 @@ import CoreGraphics
 /// Pembungkus izin Screen Recording: preflight, request, buka System Settings, relaunch.
 @MainActor
 enum PermissionGate {
+    /// Status menurut proses ini; tidak berubah sampai relaunch.
     static var isGranted: Bool { CGPreflightScreenCaptureAccess() }
+
+    /// Status terkini, dipakai saat menunggu pengguna menyalakan izin.
+    static func checkGrantedNow() async -> Bool {
+        if isGranted { return true }
+        return await ScreenAccessProbe.run()
+    }
 
     /// Memunculkan prompt sistem (hanya pertama kali) lalu membuka panel Screen Recording.
     static func requestAccess() {

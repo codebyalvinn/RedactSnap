@@ -78,11 +78,13 @@ final class SelectionView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        NSCursor.crosshair.set()
         startPoint = convert(event.locationInWindow, from: nil)
         selection = nil
     }
 
     override func mouseDragged(with event: NSEvent) {
+        NSCursor.crosshair.set()
         guard let startPoint else { return }
         let point = convert(event.locationInWindow, from: nil)
         selection = SelectionGeometry.rect(from: startPoint, to: point, in: bounds)

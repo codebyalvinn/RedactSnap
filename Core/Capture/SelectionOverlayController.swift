@@ -1,11 +1,13 @@
 import AppKit
+import os
 
 /// Menampilkan satu overlay per layar dan mengembalikan hasil seleksi.
 @MainActor
 final class SelectionOverlayController {
+    private let logger = Logger(subsystem: "com.redactsnap.app", category: "capture")
     private var windows: [SelectionOverlayWindow] = []
     private var previousApp: NSRunningApplication?
-    private var screenObserver: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
     private var completion: ((Selection?) -> Void)?
 
     var isActive: Bool { !windows.isEmpty }
@@ -38,26 +40,40 @@ final class SelectionOverlayController {
             return
         }
 
-        // Aktivasi diperlukan agar kursor crosshair dan `Esc` andal.
+        // Aktivasi bersifat asinkron, dan kursor hanya bisa diganti oleh app yang sudah aktif:
+        // pasang lagi begitu aktif, agar crosshair muncul sebelum mouse digerakkan.
+        observe(NSApplication.didBecomeActiveNotification) { $0.applyCrosshair() }
+        observe(NSApplication.didChangeScreenParametersNotification) { $0.finish(nil) }
+
         NSApp.activate(ignoringOtherApps: true)
         target.makeKeyAndOrderFront(nil)
         target.makeFirstResponder(target.contentView)
-        NSCursor.crosshair.set()
+        applyCrosshair()
 
-        screenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.finish(nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self, self.isActive else { return }
+            self.applyCrosshair()
+            self.logger.notice("overlay app active: \(NSApp.isActive, privacy: .public)")
         }
     }
 
-    private func finish(_ selection: Selection?) {
-        if let screenObserver {
-            NotificationCenter.default.removeObserver(screenObserver)
+    private func applyCrosshair() {
+        NSCursor.crosshair.set()
+    }
+
+    private func observe(_ name: Notification.Name, handler: @escaping @MainActor (SelectionOverlayController) -> Void) {
+        let token = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                handler(self)
+            }
         }
-        screenObserver = nil
+        observers.append(token)
+    }
+
+    private func finish(_ selection: Selection?) {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers.removeAll()
 
         for window in windows {
             window.orderOut(nil)

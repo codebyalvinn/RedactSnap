@@ -7,7 +7,7 @@ import SwiftUI
 final class PermissionWindow: NSObject, NSWindowDelegate {
     private let onClose: () -> Void
     private let model = PermissionModel(
-        isGranted: { PermissionGate.isGranted },
+        isGranted: { await PermissionGate.checkGrantedNow() },
         requestAccess: { PermissionGate.requestAccess() }
     )
     private var window: NSWindow?
