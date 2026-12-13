@@ -145,7 +145,7 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 ## 3. Log progres
 | Sesi | Status | RAM idle | Catatan |
 |---|---|---|---|
-| H1S1 | ☐ | – | |
+| H1S1 | ◐ | 13 MB | Kode selesai, 3 test hijau, Release universal. Diukur pada build tanpa signing. Belum: build Debug bertanda tangan (intermediate WWDR G3 belum terpasang), cek manual ikon menu bar & `⌘⇧X` dari app lain. |
 | H1S2 | ☐ | – | |
 | H2S1 | ☐ | – | |
 | H2S2 | ☐ | – | |

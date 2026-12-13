@@ -35,8 +35,11 @@ targets:
     sources:
       - path: App
       - path: Core
+        excludes: ["**/.gitkeep"]
       - path: UI
+        excludes: ["**/.gitkeep"]
       - path: Licensing
+        excludes: ["**/.gitkeep"]
       - path: Resources
     dependencies:
       - sdk: ScreenCaptureKit.framework
@@ -47,6 +50,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: RedactSnap
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.productivity
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
@@ -87,7 +92,7 @@ targets:
   RedactSnapTests:
     type: bundle.unit-test
     platform: macOS
-    deploymentTarget: "13.0"
+    deploymentTarget: "14.0"                # XCTest di Xcode 26 minimal 14.0; app tetap 13.0
     sources:
       - path: Tests
     dependencies:
