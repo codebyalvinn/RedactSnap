@@ -146,7 +146,7 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 | Sesi | Status | RAM idle | Catatan |
 |---|---|---|---|
 | H1S1 | ◐ | 13 MB | Signed Debug build & 3 test hijau (xcodebuild), build via Xcode MCP sukses, Release universal, `⌘⇧X` dari Finder → `hotkey fired`. Belum: cek visual ikon menu bar. |
-| H1S2 | ◐ | – | Kode selesai, 12 test hijau. Terverifikasi: modal sekali, Not Now, menu buka ulang. Belum: alur izin → Restart, overlay seleksi, multi-layar, RAM setelah overlay. |
+| H1S2 | ◐ | 15 MB | 14 test hijau. Terverifikasi: modal sekali, Not Now, izin → overlay, Esc/klik kanan/< 8 pt batal, rect global, tanpa overlay yatim, RAM setelah 12 overlay (overlay pakai CALayer; `draw(_:)` menahan 151 MB). Belum: tombol Restart (macOS 'Quit & Reopen' lebih dulu menutup app), multi-layar, cek visual titik kuning/crosshair. |
 | H2S1 | ☐ | – | |
 | H2S2 | ☐ | – | |
 | H3S1 | ☐ | – | |

@@ -39,9 +39,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        guard !selectionOverlay.isActive else { return }
+        logWindowCount("before overlay")
         selectionOverlay.begin { [weak self] selection in
             self?.handle(selection)
+            // Ditunda satu putaran run loop agar jendela yang ditutup sudah dilepas.
+            DispatchQueue.main.async { self?.logWindowCount("after overlay") }
         }
+    }
+
+    private func logWindowCount(_ moment: String) {
+        #if DEBUG
+        logger.notice("windows \(moment, privacy: .public): \(NSApp.windows.count, privacy: .public)")
+        #endif
     }
 
     /// Capture dipasang di H2S1.

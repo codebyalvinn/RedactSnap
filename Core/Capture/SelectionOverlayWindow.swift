@@ -14,6 +14,7 @@ final class SelectionOverlayWindow: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         backgroundColor = .clear
         isOpaque = false
+        ignoresMouseEvents = false // terima klik walau area di bawah kursor transparan
         hasShadow = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
