@@ -1,0 +1,100 @@
+# RedactSnap v1.0 — XcodeGen spec
+# Rujukan: .claude/skills/xcodegen-build-loop/SKILL.md (jangan edit .xcodeproj, ubah file ini lalu `xcodegen generate`)
+# Wajib sebelum generate:  export RS_TEAM_ID=XXXXXXXXXX   (Team ID 10 karakter dari developer.apple.com)
+
+name: RedactSnap
+
+options:
+  bundleIdPrefix: com.redactsnap            # ASUMSI: ganti dengan reverse-domain milik Anda
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+  groupSortPosition: top
+
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    SWIFT_VERSION: "5.0"                    # ASUMSI: Swift 5 mode agar callback AppKit/Carbon tidak tersandung strict concurrency Swift 6
+    DEVELOPMENT_TEAM: ${RS_TEAM_ID}
+  configs:
+    Debug:
+      SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
+      SWIFT_COMPILATION_MODE: wholemodule
+
+targets:
+  RedactSnap:
+    type: application
+    platform: macOS
+    deploymentTarget: "13.0"
+    sources:
+      - path: App
+      - path: Core
+      - path: UI
+      - path: Licensing
+      - path: Resources
+    dependencies:
+      - sdk: ScreenCaptureKit.framework
+      - sdk: Vision.framework
+      - sdk: CoreImage.framework
+      - sdk: Carbon.framework              # RegisterEventHotKey untuk ⌘⇧X, tanpa izin Accessibility
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: RedactSnap
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: "© 2026 RedactSnap"
+        NSPrincipalClass: NSApplication
+        NSScreenCaptureUsageDescription: "RedactSnap membutuhkan izin Screen Recording untuk menangkap area layar pilihan Anda. Seluruh pemrosesan OCR dan penyensoran berjalan 100% lokal di Mac Anda tanpa koneksi internet atau unggahan server."
+    # Sengaja TANPA blok `entitlements:` → tidak ada com.apple.security.app-sandbox
+    # dan tidak ada com.apple.security.network.client (app non-sandbox tetap bisa memanggil aktivasi lisensi).
+    settings:
+      base:
+        PRODUCT_NAME: RedactSnap
+        PRODUCT_BUNDLE_IDENTIFIER: com.redactsnap.app
+        ARCHS: "$(ARCHS_STANDARD)"          # arm64 + x86_64
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: NO
+        DEAD_CODE_STRIPPING: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: ""
+      configs:
+        Debug:
+          ONLY_ACTIVE_ARCH: YES
+          CODE_SIGN_STYLE: Automatic
+          CODE_SIGN_IDENTITY: "Apple Development"   # BUKAN ad-hoc "-": izin Screen Recording (TCC) akan reset di setiap rebuild
+        Release:
+          ONLY_ACTIVE_ARCH: NO
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Developer ID Application"
+          OTHER_CODE_SIGN_FLAGS: "--timestamp"
+          DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+          STRIP_INSTALLED_PRODUCT: YES
+    scheme:
+      testTargets:
+        - RedactSnapTests
+      gatherCoverageData: false
+
+  RedactSnapTests:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: "13.0"
+    sources:
+      - path: Tests
+    dependencies:
+      - target: RedactSnap
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.redactsnap.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "Apple Development"

@@ -1,0 +1,5 @@
+RedactSnap.xcodeproj/
+build/
+*.dmg
+DerivedData/
+.DS_Store

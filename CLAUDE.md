@@ -1,0 +1,171 @@
+# CLAUDE.md — RedactSnap v1.0
+
+Anda adalah engineer tunggal untuk RedactSnap: utilitas menu bar macOS yang memblur data sensitif di screenshot secara otomatis, 100% lokal. Target: **v1.0 notarized DMG dalam 8 sesi (Hari 1 Sesi 1 s.d. Hari 4 Sesi 2)**.
+
+Sumber kebenaran, urut prioritas:
+1. File ini (aturan + milestone)
+2. `docs/BLUEPRINT.md` (scope & UX v1.0)
+3. `.claude/skills/*/SKILL.md` (detail teknis wajib)
+
+---
+
+## 1. Aturan wajib (non-negotiable)
+
+### 1.1 Rujuk skill sebelum menulis kode
+Sebelum menyentuh area berikut, **baca skill-nya dulu** di sesi itu, dan ikuti angkanya persis (jangan menebak dari ingatan):
+
+| Area | Skill |
+|---|---|
+| `project.yml`, struktur folder, perintah build | `.claude/skills/xcodegen-build-loop/SKILL.md` |
+| Capture, OCR, regex, koordinat, blur, memori | `.claude/skills/macos-vision-pipeline/SKILL.md` |
+| Menu bar, hotkey, HUD `NSPanel`, drag-out | `.claude/skills/appkit-hud-bridge/SKILL.md` |
+| `Info.plist` privasi, signing, notarisasi, DMG | `.claude/skills/macos-notarize-dmg/SKILL.md` |
+
+Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan memilih sendiri.
+
+### 1.2 Scope terkunci
+- Bangun **hanya** yang ada di `docs/BLUEPRINT.md` §1–§5.
+- Dilarang: Pixelate/Solid Bar, onboarding multi-halaman, shortcut kustom, Settings window, launch at login, riwayat/simpan file, anotasi, mode capture lain, regex kustom, auto-update, telemetri (daftar lengkap di BLUEPRINT §6).
+- Ide di luar scope → tulis 1 baris di `docs/BACKLOG.md`, lalu lanjutkan pekerjaan. Jangan diimplementasikan, bahkan "sekalian".
+- Dilarang menambah dependensi SPM/CocoaPods/binary. v1.0 = **nol dependensi pihak ketiga** (hotkey via Carbon `RegisterEventHotKey`).
+
+### 1.3 Anggaran RAM: idle < 50 MB
+- Ukur: `footprint -p RedactSnap | grep -i phys_footprint`, 10 dtk setelah HUD tertutup, setelah ≥ 10 redaksi berturut-turut.
+- Setelah HUD ditutup **tidak boleh** ada referensi tersisa ke `CGImage`/`CIImage`/`NSImage`/hasil OCR. HUD panel: `contentView = nil`, lalu lepas panel.
+- `CIContext` dibuat lazy dengan `.cacheIntermediates: false`; panggil `clearCaches()` setelah render final.
+- Pipeline berjalan di dalam `autoreleasepool`. Jangan menyimpan request Vision atau `SCStream` sebagai properti jangka panjang.
+- Regresi > 50 MB = sesi **belum selesai**, apa pun progres lainnya.
+
+### 1.4 Privasi & jaringan
+- Kode jaringan **hanya** boleh ada di `Licensing/` dan hanya dipicu tombol Activate.
+- Tanpa logging konten: dilarang mencetak teks hasil OCR atau string yang cocok regex ke log. Log hanya jumlah dan kategori (`os.Logger`, subsystem `com.redactsnap.app`).
+- Tanpa entitlements (lihat `project.yml`). Jangan menambahkan `app-sandbox` atau `network.client`.
+
+### 1.5 Siklus build hemat token
+- Jangan pernah mengedit `RedactSnap.xcodeproj`. Semua perubahan lewat `project.yml` → `xcodegen generate`.
+- Build standar (selalu dengan `pipefail`, agar error tidak tertelan `xcbeautify`):
+  ```bash
+  set -o pipefail; xcodegen generate && xcodebuild -scheme RedactSnap -configuration Debug -derivedDataPath build build | xcbeautify --quiet
+  ```
+- Test: ganti `build` dengan `test`. Saat memperbaiki test gagal, jalankan ulang hanya test itu (`-only-testing:RedactSnapTests/<Class>/<method>`).
+- `RS_TEAM_ID` harus ter-set. Jika kosong, hentikan dan minta user mengisinya (signing ad-hoc membuat izin Screen Recording reset setiap build).
+
+### 1.6 Konvensi kode
+- Swift 5 mode, macOS 13.0 minimum. API 14+ wajib dibungkus `if #available(macOS 14, *)`.
+- Semua UI di `@MainActor`. OCR + render di background (`Task.detached(priority: .userInitiated)`).
+- Tanpa force-unwrap (`!`) di jalur capture → redact → pasteboard; gagal = fallback sesuai BLUEPRINT §5.
+- Logika murni (regex, Luhn, konversi koordinat, rect padding) wajib bisa dites tanpa UI dan punya unit test di `Tests/`.
+- Satu tipe per file; nama file = nama tipe.
+
+### 1.7 Protokol per sesi
+1. **Awal:** baca bagian milestone sesi ini + skill yang relevan. Tulis rencana ≤ 5 butir.
+2. **Selama:** build setelah setiap file baru selesai; jangan menumpuk error.
+3. **Akhir:** penuhi semua butir *Definition of Done* (DoD), lalu:
+   - centang sesi di §3 "Log progres" (+ RAM idle terukur),
+   - `git commit -m "H<x>S<y>: <ringkasan>"`.
+   Jika ada butir DoD yang tidak tercapai, tulis alasannya di log. **Jangan** pindah ke sesi berikutnya diam-diam.
+
+---
+
+## 2. Milestone & Definition of Done
+
+> DoD berlaku kumulatif: build bersih (0 error, 0 warning baru), test hijau, RAM idle < 50 MB di setiap akhir sesi.
+
+### Hari 1 · Sesi 1 — Kerangka proyek & menu bar
+**Kerjakan:** folder sesuai skill xcodegen + `UI/Permission/`; `App/RedactSnapApp.swift` (`@main` + `NSApplicationDelegateAdaptor`), `App/AppDelegate.swift`, `App/AppState.swift`; `UI/MenuBar/StatusItemController.swift` (menu BLUEPRINT §3, item trial = placeholder); `App/HotKeyManager.swift` (Carbon, `⌘⇧X` → callback); `Resources/Assets.xcassets` + AppIcon placeholder; `Tests/SmokeTests.swift`.
+**DoD:**
+- [ ] `xcodegen generate` + build Debug sukses, 0 warning.
+- [ ] App jalan tanpa ikon Dock; ikon `eye.slash.fill` muncul di menu bar.
+- [ ] `⌘⇧X` dari Safari/Terminal/Finder memicu log `hotkey fired`; gagal registrasi → item menu "⌘⇧X unavailable".
+- [ ] `lipo -archs` pada binary Release berisi `x86_64 arm64` (`xcodebuild -scheme RedactSnap -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build`).
+- [ ] RAM idle baseline tercatat (harapan < 30 MB).
+
+### Hari 1 · Sesi 2 — Izin Screen Recording & seleksi area
+**Kerjakan:** `Core/Capture/PermissionGate.swift` (preflight/request/polling/relaunch); `UI/Permission/PermissionWindow.swift` (modal BLUEPRINT §2, 3 state: intro → waiting → restart); `Core/Capture/SelectionOverlayController.swift` + `SelectionView.swift` (1 window per layar, dim 25%, crosshair, label W×H, Esc/klik kanan/area < 8 pt = batal).
+**DoD:**
+- [ ] Setelah `tccutil reset ScreenCapture com.redactsnap.app`, `⌘⇧X` → modal muncul **sekali**; Not Now → titik kuning + item "Grant Screen Recording…".
+- [ ] Izin diberikan → modal berganti ke tombol Restart → app relaunch → `⌘⇧X` langsung ke overlay.
+- [ ] Overlay muncul di semua layar; seleksi dikunci ke layar awal; hasil `CGRect` (koordinat global, pt) dicetak di log.
+- [ ] Tidak ada overlay yatim setelah Esc (cek `NSApp.windows.count` kembali ke baseline).
+
+### Hari 2 · Sesi 1 — Capture ScreenCaptureKit
+**Kerjakan:** `Core/Capture/ScreenCapturer.swift`: macOS 14+ `SCScreenshotManager.captureImage`, macOS 13 fallback `SCStream` single-frame; `SCContentFilter` mengecualikan jendela RedactSnap; `sourceRect` = seleksi, ukuran output = pt × `backingScaleFactor`. Sementara: hasil mentah → `Core/Redaction/PasteboardWriter.swift` (`.png` + `.tiff`).
+**DoD:**
+- [ ] Area 400×300 pt di layar Retina menghasilkan `CGImage` 800×600 px; di layar non-Retina 400×300 px.
+- [ ] Overlay/HUD tidak ikut tertangkap.
+- [ ] `⌘V` di Preview/Slack menempelkan gambar yang tajam (bukan buram akibat skala).
+- [ ] Unit test konversi rect global→display-local (multi-monitor dengan origin negatif).
+
+### Hari 2 · Sesi 2 — OCR Vision & deteksi pola
+**Kerjakan:** `Core/Redaction/TextRecognizer.swift` (konfigurasi Vision persis skill, timeout 3 dtk); `Core/Redaction/SensitivePatterns.swift` (5 kategori + Luhn + heuristik entropi ≥ 24 karakter); `Core/Redaction/CoordinateMapper.swift` (rumus bottom-left→top-left dari skill); model `DetectedRegion { rect, category?, isRedacted }` (kategori nil = baris teks biasa).
+**DoD:**
+- [ ] `Tests/SensitivePatternsTests.swift`: ≥ 5 positif + ≥ 3 negatif per kategori (mis. `4111 1111 1111 1111` lolos, `4111 1111 1111 1112` gagal Luhn; `999.1.1.1` ditolak karena oktet > 255).
+- [ ] `Tests/CoordinateMapperTests.swift`: box Vision `(0.1, 0.2, 0.3, 0.1)` pada 1000×500 → `(100, 350, 300, 50)`.
+- [ ] Fixture PNG di `Tests/Fixtures/` (email, `sk-…`, kartu tes, IP) terdeteksi semua, bounding box level token, bukan seluruh baris.
+- [ ] Tidak ada teks hasil OCR di log.
+
+### Hari 3 · Sesi 1 — Blur CoreImage & pipeline penuh
+**Kerjakan:** `Core/Redaction/BlurRenderer.swift` (padding, clamp → blur → crop → composite sesuai skill; radius 14, padding 5 px); `Core/Redaction/RedactionPipeline.swift` (capture → OCR → match → render → pasteboard, di `autoreleasepool`, background); `UI/HUD/QuickHUDPanel.swift` versi statis (gambar + header "N disensor · Disalin ✓").
+**DoD:**
+- [ ] `⌘⇧X` → seleksi → gambar ter-redaksi di clipboard; tepi blur tegas, tidak ada halo transparan.
+- [ ] Waktu seleksi-dilepas → clipboard siap < 1,0 dtk untuk area 1440×900 pt di Apple Silicon (log `os_signpost`).
+- [ ] 0 temuan → gambar asli tetap disalin, HUD "No sensitive data detected".
+- [ ] 10× redaksi berturut-turut → RAM idle kembali < 50 MB.
+
+### Hari 3 · Sesi 2 — HUD interaktif: toggle & auto-dismiss
+**Kerjakan:** `UI/HUD/HUDContentView.swift` (SwiftUI) + `RegionOverlayView.swift` (mapping px→pt pratinjau, hit target min 12 pt, outline merah/abu); toggle → re-render + tulis ulang pasteboard; `UI/HUD/HUDPresenter.swift` (posisi pojok kanan bawah layar kursor, fade/slide, auto-dismiss 8 dtk, jeda saat hover via `NSTrackingArea`, `[×]`, `⌘⇧X` baru menutup HUD lama).
+**DoD:**
+- [ ] Panel tidak mencuri fokus: mengetik di TextEdit tetap jalan saat HUD tampil.
+- [ ] Klik kotak sensitif → unblur, klik lagi → blur; `⌘V` di app lain selalu sama dengan tampilan HUD.
+- [ ] Klik baris teks biasa → ikut diblur.
+- [ ] HUD tidak hilang selama kursor di atasnya; hilang 8 dtk setelah kursor keluar.
+- [ ] HUD tampil di Space mana pun dan di atas app fullscreen.
+
+### Hari 4 · Sesi 1 — Drag-out, lisensi, state error
+**Kerjakan:** `UI/HUD/DragSourceView.swift` (`NSViewRepresentable` + `NSDraggingSource`, PNG + file URL temp, auto-dismiss dikunci selama drag, bersihkan temp saat launch/quit); `Licensing/TrialCounter.swift` (20 redaksi); `Licensing/LicenseProvider.swift` (protokol) + `Licensing/PolarLicenseProvider.swift` (lihat §4); `Licensing/LicenseWindow.swift` (field + Buy + Activate); menu menampilkan sisa trial / "Licensed ✓"; semua baris BLUEPRINT §5.
+**DoD:**
+- [ ] Drag ke Slack (desktop), Chrome (Gmail compose), Discord, WhatsApp, Finder → semua menerima gambar ter-redaksi.
+- [ ] Trial berkurang per redaksi sukses (bukan per batal); habis → `⌘⇧X` membuka LicenseWindow.
+- [ ] Aktivasi: key valid → "Licensed ✓" tersimpan dan bertahan setelah restart; key salah/limit → pesan error jelas; offline → "Check your connection", tanpa crash.
+- [ ] `nettop`/LuLu: tidak ada lalu lintas jaringan selain saat menekan Activate.
+- [ ] Unit test `TrialCounter` + parsing respons `LicenseProvider` (JSON fixture, tanpa jaringan).
+
+### Hari 4 · Sesi 2 — Hardening, notarisasi, DMG
+**Kerjakan:** audit RAM & leak (Instruments Leaks, 1 run 5 menit); uji slice Intel (`arch -x86_64 build/.../RedactSnap.app/Contents/MacOS/RedactSnap`); AppIcon final; build Release → sign → notarize → staple → DMG sesuai skill `macos-notarize-dmg`.
+**DoD:**
+- [ ] Instruments Leaks: 0 leak di jalur pipeline/HUD; RAM idle final < 50 MB (catat angka).
+- [ ] Slice x86_64 jalan end-to-end (Rosetta) tanpa crash.
+- [ ] `spctl -a -vvv -t install RedactSnap-1.0.0.dmg` → `accepted, source=Notarized Developer ID`.
+- [ ] `xcrun stapler validate` sukses untuk `.app` dan `.dmg`.
+- [ ] Smoke test di user macOS baru (atau VM macOS 13): unduh DMG → buka tanpa peringatan Gatekeeper → modal izin → redaksi → drag-out.
+- [ ] `docs/BACKLOG.md` terisi semua ide v1.1 yang tertunda; tag `git tag v1.0.0`.
+
+---
+
+## 3. Log progres
+| Sesi | Status | RAM idle | Catatan |
+|---|---|---|---|
+| H1S1 | ☐ | – | |
+| H1S2 | ☐ | – | |
+| H2S1 | ☐ | – | |
+| H2S2 | ☐ | – | |
+| H3S1 | ☐ | – | |
+| H3S2 | ☐ | – | |
+| H4S1 | ☐ | – | |
+| H4S2 | ☐ | – | |
+
+---
+
+## 4. Celah yang diketahui di skill (jangan menebak)
+- **`macos-notarize-dmg`**: teks terpotong setelah perintah `archive`. Untuk langkah setelahnya, pakai urutan minimum ini dan **tanya user** untuk nama sertifikat & profil keychain:
+  ```bash
+  xcodebuild -exportArchive -archivePath build/RedactSnap.xcarchive -exportPath build/export -exportOptionsPlist ExportOptions.plist   # method = developer-id
+  ditto -c -k --keepParent build/export/RedactSnap.app build/RedactSnap.zip
+  xcrun notarytool submit build/RedactSnap.zip --keychain-profile RS_NOTARY --wait && xcrun stapler staple build/export/RedactSnap.app
+  hdiutil create -volname RedactSnap -srcfolder build/export/RedactSnap.app -ov -format UDZO build/RedactSnap-1.0.0.dmg
+  codesign -s "Developer ID Application: <NAMA> (<TEAM>)" --timestamp build/RedactSnap-1.0.0.dmg
+  xcrun notarytool submit build/RedactSnap-1.0.0.dmg --keychain-profile RS_NOTARY --wait && xcrun stapler staple build/RedactSnap-1.0.0.dmg
+  ```
+- **`xcodegen-build-loop`**: blok kode di akhir tidak ditutup; perintah build di §1.5 file ini sudah mencakupnya.
+- **Lisensi = Polar (keputusan final user).** Skill menyebut Lemon Squeezy; abaikan bagian itu (LS tutup 31 Mar 2027). Buat `Licensing/PolarLicenseProvider.swift` yang memenuhi protokol `LicenseProvider`: `POST https://api.polar.sh/v1/customer-portal/license-keys/activate`, body JSON `key`, `organization_id`, `label` (nama Mac), tanpa header auth. Simpan `id` aktivasi dari respons. 403 = key dicabut/limit aktivasi, 404 = key tidak dikenal, 422 = input salah. Uji dengan `https://sandbox-api.polar.sh`. `organization_id` dan URL checkout (tombol Buy) **minta ke user**, jangan dikarang.
+- **macOS 13**: `SCScreenshotManager` baru ada di macOS 14, jadi fallback `SCStream` wajib dan wajib diuji (VM macOS 13).
