@@ -148,7 +148,7 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 | H1S1 | ✅ | 13 MB | Signed Debug build & test hijau, build via Xcode MCP sukses, Release universal, `⌘⇧X` → `hotkey fired`. |
 | H1S2 | ✅ | 15 MB | 15 test hijau. Terverifikasi: modal sekali, Not Now, izin → overlay, Esc/klik kanan/< 8 pt batal, rect global, tanpa overlay yatim, crosshair, RAM setelah 12 overlay (overlay pakai CALayer; `draw(_:)` menahan 151 MB). Preflight di-cache per proses → polling lewat proses anak (`ScreenAccessProbe`). Tertunda: uji multi-layar (butuh monitor eksternal). |
 | H2S1 | ✅ | 21 MB | 23 test hijau, 0 warning. Retina (SCScreenshotManager & SCStream): 400×300 pt → 800×600 px. Uji user: `⌘V` sesuai dari 10×10 pt sampai fullscreen. Tertunda: layar non-Retina (baru unit test), fallback di VM macOS 13. |
-| H2S2 | ◐ | – | Sedang jalan. |
+| H2S2 | ✅ | 17 MB | 36 test hijau, 0 warning; OCR belum tersambung ke app (H3S1). Temuan: (1) Vision kadang menghapus spasi setelah label (mis. `Contact:email`) sehingga kotak token melebar ke kata sebelah, arah aman; (2) **OCR pertama makan 20 dtk** (muat model), berikutnya 0,1–0,6 dtk: harus diatasi di H3S1 karena timeout 3 dtk akan menyalin gambar tanpa sensor. |
 | H3S1 | ☐ | – | |
 | H3S2 | ☐ | – | |
 | H4S1 | ☐ | – | |
