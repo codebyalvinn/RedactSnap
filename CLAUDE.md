@@ -147,7 +147,7 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 |---|---|---|---|
 | H1S1 | ✅ | 13 MB | Signed Debug build & test hijau, build via Xcode MCP sukses, Release universal, `⌘⇧X` → `hotkey fired`. |
 | H1S2 | ✅ | 15 MB | 15 test hijau. Terverifikasi: modal sekali, Not Now, izin → overlay, Esc/klik kanan/< 8 pt batal, rect global, tanpa overlay yatim, crosshair, RAM setelah 12 overlay (overlay pakai CALayer; `draw(_:)` menahan 151 MB). Preflight di-cache per proses → polling lewat proses anak (`ScreenAccessProbe`). Tertunda: uji multi-layar (butuh monitor eksternal). |
-| H2S1 | ◐ | – | Sedang jalan. |
+| H2S1 | ◐ | 21 MB | 23 test hijau, 0 warning. Terverifikasi di Retina (kedua jalur, SCScreenshotManager & SCStream): 400×300 pt → 800×600 px, garis 1 px utuh, jendela app dikecualikan. RAM setelah 12 capture. Tertunda: uji `⌘V` di Preview/Slack, layar non-Retina (baru unit test), fallback di VM macOS 13. |
 | H2S2 | ☐ | – | |
 | H3S1 | ☐ | – | |
 | H3S2 | ☐ | – | |

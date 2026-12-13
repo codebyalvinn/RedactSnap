@@ -54,14 +54,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
-    /// Capture dipasang di H2S1.
     private func handle(_ selection: Selection?) {
         guard let selection else {
             logger.notice("selection cancelled")
             return
         }
-        let rect = selection.rect
-        logger.notice("selection x=\(rect.minX, privacy: .public) y=\(rect.minY, privacy: .public) w=\(rect.width, privacy: .public) h=\(rect.height, privacy: .public)")
+        guard let request = CaptureRequest(selection: selection) else {
+            logger.error("capture failed: unknown display")
+            return
+        }
+        Task.detached(priority: .userInitiated) { [logger] in
+            await Self.captureToPasteboard(request, logger: logger)
+        }
+    }
+
+    /// Sementara (H2S1): hasil mentah langsung ke clipboard. Diganti `RedactionPipeline` di H3S1.
+    private nonisolated static func captureToPasteboard(_ request: CaptureRequest, logger: Logger) async {
+        do {
+            let image = try await ScreenCapturer.capture(request)
+            let payload = autoreleasepool { PasteboardWriter.encode(image, scale: request.scale) }
+            guard let payload else {
+                logger.error("capture failed: encoding")
+                return
+            }
+            let width = image.width
+            let height = image.height
+            let written = await MainActor.run { PasteboardWriter.write(payload) }
+            logger.notice("captured \(width, privacy: .public)x\(height, privacy: .public) px, copied: \(written, privacy: .public)")
+        } catch {
+            let code = (error as NSError).code
+            logger.error("capture failed: \(String(describing: type(of: error)), privacy: .public) \(code, privacy: .public)")
+        }
     }
 
     private func showPermissionWindow() {
