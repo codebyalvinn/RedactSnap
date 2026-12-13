@@ -5,7 +5,7 @@
 name: RedactSnap
 
 options:
-  bundleIdPrefix: com.redactsnap            # ASUMSI: ganti dengan reverse-domain milik Anda
+  bundleIdPrefix: com.redactsnap            # dikunci: bundle ID app = com.redactsnap.app
   deploymentTarget:
     macOS: "13.0"
   createIntermediateGroups: true
@@ -52,7 +52,7 @@ targets:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSHumanReadableCopyright: "© 2026 RedactSnap"
         NSPrincipalClass: NSApplication
-        NSScreenCaptureUsageDescription: "RedactSnap membutuhkan izin Screen Recording untuk menangkap area layar pilihan Anda. Seluruh pemrosesan OCR dan penyensoran berjalan 100% lokal di Mac Anda tanpa koneksi internet atau unggahan server."
+        NSScreenCaptureUsageDescription: "RedactSnap needs Screen Recording access to capture the screen area you select. All text recognition and redaction happens locally on your Mac, with no internet connection and no uploads."
     # Sengaja TANPA blok `entitlements:` → tidak ada com.apple.security.app-sandbox
     # dan tidak ada com.apple.security.network.client (app non-sandbox tetap bisa memanggil aktivasi lisensi).
     settings:

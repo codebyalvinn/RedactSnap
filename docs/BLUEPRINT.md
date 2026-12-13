@@ -29,18 +29,18 @@
 1. OCR Vision → regex 5 kategori (email, API key/token, telepon, kartu+Luhn, IPv4).
 2. Token cocok → `CIGaussianBlur` (radius 14, padding 5 px) sesuai skill vision.
 3. PNG final → `NSPasteboard.general` (tipe `.png` + `.tiff`).
-4. Jika 0 temuan: tetap copy gambar asli; HUD menampilkan "Tidak ada data sensitif terdeteksi".
+4. Jika 0 temuan: tetap copy gambar asli; HUD menampilkan "No sensitive data detected".
 
 ### Langkah 3 — Floating Quick-HUD
 ```
 ┌──────────────────────────────────────────┐
-│ ● 3 disensor · Disalin ✓            [×]  │  ← header 28 pt, SF 12 semibold
+│ ● 3 redacted · Copied ✓             [×]  │  ← header 28 pt, SF 12 semibold
 │ ┌──────────────────────────────────────┐ │
 │ │  [gambar pratinjau, aspect-fit]      │ │  ← maks 420×280 pt
 │ │   ▓▓▓▓▓▓▓ (blur aktif, garis merah)   │ │
 │ │   ┊ teks lain ┊ (garis putus abu)     │ │
 │ └──────────────────────────────────────┘ │
-│ Klik kotak untuk sensor/buka · Seret ke app│ ← footer 11 pt, secondary
+│ Click a box to blur/unblur · Drag to app │ ← footer 11 pt, secondary
 └──────────────────────────────────────────┘
 ```
 | Aspek | Spesifikasi |
@@ -50,7 +50,7 @@
 | Kotak sensitif | Blur aktif, outline merah 1,5 pt. Klik → unblur (outline jadi putus-putus abu). |
 | Kotak teks lain (per baris OCR) | Tidak diblur, outline putus-putus abu saat hover. Klik → blur. |
 | Hit target | Minimal 12×12 pt; kotak kecil diperluas area kliknya, bukan visualnya. |
-| Setiap toggle | Re-render CoreImage + tulis ulang pasteboard; header berkedip "Disalin ✓". |
+| Setiap toggle | Re-render CoreImage + tulis ulang pasteboard; header berkedip "Copied ✓". |
 | Drag-out | Drag kartu gambar → PNG + file URL sementara (Slack, Chrome, Discord, WhatsApp, Finder). |
 | Auto-dismiss | 8 dtk; dijeda saat hover/drag; `[×]` menutup segera. `⌘⇧X` baru menutup HUD lama. |
 | Setelah tutup | Semua buffer gambar dilepas (target idle < 50 MB). File temp drag dihapus saat quit/launch berikutnya. |
@@ -82,7 +82,7 @@ Perilaku:
 3. Saat `true` → tombol tunggal **Restart RedactSnap** (relaunch via `NSWorkspace.openApplication` + `NSApp.terminate`).
 4. **Not Now** → tutup; ikon menu bar menampilkan titik kuning dan item "Grant Screen Recording…".
 
-ASUMSI: copy UI dalam bahasa Inggris (pasar global). `NSScreenCaptureUsageDescription` tetap teks Indonesia sesuai skill notarize-dmg; samakan bahasanya sebelum rilis bila target utama global.
+Semua teks UI, termasuk `NSScreenCaptureUsageDescription`, berbahasa Inggris (pasar global; diputuskan 14 Des 2026).
 
 ## 3. Menu bar (satu-satunya UI permanen)
 Ikon: SF Symbol `eye.slash.fill` (template). Menu:

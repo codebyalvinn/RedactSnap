@@ -7,7 +7,7 @@ description: Prosedur konfigurasi izin privasi Info.plist, code signing Develope
 
 ## 1. Transparansi Privasi (`Info.plist`)
 - Sertakan `NSScreenCaptureUsageDescription` dengan pesan yang jelas dan meyakinkan:
-  `"RedactSnap membutuhkan izin Screen Recording untuk menangkap area layar pilihan Anda. Seluruh pemrosesan OCR dan penyensoran berjalan 100% lokal di Mac Anda tanpa koneksi internet atau unggahan server."`
+  `"RedactSnap needs Screen Recording access to capture the screen area you select. All text recognition and redaction happens locally on your Mac, with no internet connection and no uploads."`
 - Jangan menyertakan framework analitik/telemetri pihak ketiga maupun entitlements jaringan keluar (`com.apple.security.network.client`) jika validasi lisensi hanya dipicu secara eksplisit saat user menekan tombol aktivasi.
 
 ## 2. Build Release & Code Signing

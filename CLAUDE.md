@@ -105,7 +105,7 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 - [ ] Tidak ada teks hasil OCR di log.
 
 ### Hari 3 · Sesi 1 — Blur CoreImage & pipeline penuh
-**Kerjakan:** `Core/Redaction/BlurRenderer.swift` (padding, clamp → blur → crop → composite sesuai skill; radius 14, padding 5 px); `Core/Redaction/RedactionPipeline.swift` (capture → OCR → match → render → pasteboard, di `autoreleasepool`, background); `UI/HUD/QuickHUDPanel.swift` versi statis (gambar + header "N disensor · Disalin ✓").
+**Kerjakan:** `Core/Redaction/BlurRenderer.swift` (padding, clamp → blur → crop → composite sesuai skill; radius 14, padding 5 px); `Core/Redaction/RedactionPipeline.swift` (capture → OCR → match → render → pasteboard, di `autoreleasepool`, background); `UI/HUD/QuickHUDPanel.swift` versi statis (gambar + header "N redacted · Copied ✓").
 **DoD:**
 - [ ] `⌘⇧X` → seleksi → gambar ter-redaksi di clipboard; tepi blur tegas, tidak ada halo transparan.
 - [ ] Waktu seleksi-dilepas → clipboard siap < 1,0 dtk untuk area 1440×900 pt di Apple Silicon (log `os_signpost`).
