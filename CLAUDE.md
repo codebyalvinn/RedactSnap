@@ -151,7 +151,7 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 | H2S2 | ✅ | 17 MB | 36 test hijau, 0 warning; OCR belum tersambung ke app (H3S1). Temuan: (1) Vision kadang menghapus spasi setelah label (mis. `Contact:email`) sehingga kotak token melebar ke kata sebelah, arah aman; (2) **OCR pertama makan 20 dtk** (muat model), berikutnya 0,1–0,6 dtk: harus diatasi di H3S1 karena timeout 3 dtk akan menyalin gambar tanpa sensor. |
 | H3S1 | ✅ | 34 MB | 46 test hijau. 30 redaksi nyata: 219–478 ms (sampai 2876×1796 px), RAM stabil 10 dtk setelah HUD tutup (butuh `LSEnvironment MallocLargeCache=0`) dan TIFF LZW. Warm-up OCR saat launch. Radius = max(14, 0,4 × tinggi kotak). OCR gagal/timeout → tidak menyalin apa pun. |
 | H3S2 | ◐ | 36 MB | 57 test hijau, 0 warning. Terverifikasi otomatis: ketikan tetap masuk saat HUD tampil, klik unblur/blur (clipboard = awal setelah blur ulang), klik baris biasa, tidak hilang selama hover, hilang ±8 dtk, tampil di atas app fullscreen. Belum: cek user di TextEdit, pindah Space, outline hover. |
-| H4S1 | ☐ | – | |
+| H4S1 | ◐ | 37 MB | 72 test hijau, 0 warning, Release universal. Terverifikasi otomatis (sandbox): trial habis → jendela lisensi, key salah → pesan error, aktivasi nyata → bertahan setelah restart; drag ke drop target uji menerima PNG + file; HUD bertahan selama drag; drag diblokir selama render toggle. Belum: drag ke Slack/Gmail/Discord/WhatsApp/Finder, cek `nettop`/LuLu oleh user. **Wajib sebelum rilis:** `organization_id` + URL checkout Polar produksi (Release sekarang sengaja tanpa konfigurasi lisensi). |
 | H4S2 | ☐ | – | |
 
 ---

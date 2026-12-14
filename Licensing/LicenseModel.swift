@@ -58,6 +58,10 @@ final class LicenseModel: ObservableObject {
 
     /// Nama Mac dari System Settings, dibaca lokal (`Host` bisa memicu lookup jaringan).
     nonisolated static func computerName() -> String {
-        (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? "Mac"
+        #if DEBUG
+        // Uji aktivasi tanpa mengirim nama Mac asli.
+        if let label = ProcessInfo.processInfo.environment["RS_LICENSE_LABEL"] { return label }
+        #endif
+        return (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? "Mac"
     }
 }

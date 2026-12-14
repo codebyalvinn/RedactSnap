@@ -40,7 +40,6 @@ struct LicenseView: View {
             TextField("License key", text: $model.key)
                 .textFieldStyle(.roundedBorder)
                 .disableAutocorrection(true)
-                .disabled(model.isActivating)
             if let message = model.errorMessage {
                 Text(message)
                     .font(.callout)

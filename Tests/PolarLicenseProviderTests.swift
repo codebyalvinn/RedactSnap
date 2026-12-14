@@ -46,4 +46,17 @@ final class PolarLicenseProviderTests: XCTestCase {
         XCTAssertEqual(json, ["key": "RSNAP-TEST", "label": "Test Mac",
                               "organization_id": configuration.organizationID])
     }
+
+    /// Port lokal tertutup: kegagalan koneksi nyata tanpa menyentuh jaringan luar.
+    func testConnectionFailureIsReportedAsOffline() async throws {
+        let base = try XCTUnwrap(URL(string: "https://127.0.0.1:1"))
+        let provider = PolarLicenseProvider(configuration: LicenseConfiguration(
+            apiBase: base, organizationID: "test", checkoutURL: base))
+        do {
+            _ = try await provider.activate(key: "RSNAP-TEST", label: "Test Mac")
+            XCTFail("harus gagal")
+        } catch {
+            XCTAssertEqual(error as? LicenseError, .offline)
+        }
+    }
 }
