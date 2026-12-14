@@ -101,6 +101,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let milliseconds = Int(Date().timeIntervalSince(started) * 1000)
             logger.notice("redaction done: \(String(describing: result.outcome), privacy: .public), \(result.image.width, privacy: .public)x\(result.image.height, privacy: .public) px, \(milliseconds, privacy: .public) ms")
             showHUD(.done(result.outcome), image: result.image)
+        } catch RedactionError.unreadable {
+            guard current == generation else { return }
+            logger.error("redaction failed: text unreadable")
+            showHUD(.unreadable, image: nil)
         } catch {
             guard current == generation else { return }
             logger.error("redaction failed: \(String(describing: type(of: error)), privacy: .public)")

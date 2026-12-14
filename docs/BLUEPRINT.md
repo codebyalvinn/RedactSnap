@@ -106,7 +106,7 @@ Quit                   ⌘Q
 | Kondisi | Respons |
 |---|---|
 | Izin ditolak | Modal §2 (sekali), lalu titik kuning di ikon. |
-| OCR gagal/timeout 3 dtk | Copy gambar asli, HUD: "Couldn't read text, nothing blurred" (outline oranye). |
+| OCR gagal/timeout 3 dtk | **Tidak menyalin apa pun** (clipboard tidak diubah), HUD: "Couldn't read text. Nothing was copied." (outline oranye). |
 | Area di atas jendela DRM/terproteksi | Gambar hitam dari sistem → tetap ditampilkan apa adanya. |
 | Hotkey bentrok (registrasi gagal) | Item menu tetap jalan; tampilkan "⌘⇧X unavailable" di menu. |
 

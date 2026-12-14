@@ -3,6 +3,8 @@ enum HUDStatus: Equatable {
     /// Model OCR masih dimuat (biasanya hanya pemakaian pertama).
     case preparing
     case done(RedactionOutcome)
+    /// Teks tidak bisa dibaca; clipboard tidak diubah.
+    case unreadable
     /// Capture atau render gagal; clipboard tidak diubah.
     case failed
 
@@ -11,13 +13,13 @@ enum HUDStatus: Equatable {
         case .preparing: return "Getting ready, one moment…"
         case .done(.redacted(let count)): return "\(count) redacted · Copied ✓"
         case .done(.nothingSensitive): return "No sensitive data detected · Copied ✓"
-        case .done(.unreadable): return "Couldn't read text, nothing blurred"
+        case .unreadable: return "Couldn't read text. Nothing was copied."
         case .failed: return "Something went wrong. Nothing was copied."
         }
     }
 
-    /// Butuh perhatian: gambar di clipboard (bila ada) tidak disensor.
+    /// Butuh perhatian: tidak ada yang disalin.
     var isWarning: Bool {
-        self == .done(.unreadable) || self == .failed
+        self == .unreadable || self == .failed
     }
 }

@@ -24,11 +24,15 @@ final class RedactionPipelineTests: XCTestCase {
         XCTAssertTrue(result.image === image)
     }
 
-    func testTimeoutReportsUnreadableSoUserIsWarned() async throws {
+    /// Tanpa hasil OCR tidak ada payload sama sekali, jadi gambar asli tidak mungkin disalin.
+    func testTimeoutProducesNoPayload() async throws {
         let image = try fixture("fullscreen")
-        let result = try await RedactionPipeline.redact(image, scale: 2, timeout: 0)
-        XCTAssertEqual(result.outcome, .unreadable)
-        XCTAssertTrue(HUDStatus.done(result.outcome).isWarning)
+        do {
+            _ = try await RedactionPipeline.redact(image, scale: 2, timeout: 0)
+            XCTFail("Seharusnya melempar RedactionError.unreadable")
+        } catch {
+            XCTAssertEqual(error as? RedactionError, .unreadable)
+        }
     }
 
     func testWarmUpSampleContainsText() async throws {
@@ -38,7 +42,8 @@ final class RedactionPipelineTests: XCTestCase {
 
     func testOnlySuccessStatusesClaimCopied() {
         XCTAssertTrue(HUDStatus.done(.redacted(count: 3)).title.contains("3 redacted · Copied"))
-        XCTAssertFalse(HUDStatus.done(.unreadable).title.contains("Copied"))
+        XCTAssertEqual(HUDStatus.unreadable.title, "Couldn't read text. Nothing was copied.")
+        XCTAssertTrue(HUDStatus.unreadable.isWarning)
         XCTAssertTrue(HUDStatus.failed.title.contains("Nothing was copied"))
     }
 }
