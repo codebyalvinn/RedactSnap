@@ -6,8 +6,10 @@ struct HUDContentView: View {
 
     @ObservedObject var model: HUDModel
     let onClose: () -> Void
+    let onDragChanged: (Bool) -> Void
 
     @State private var isFlashing = false
+    @State private var hovered: Int?
 
     var body: some View {
         VStack(spacing: 8) {
@@ -15,7 +17,7 @@ struct HUDContentView: View {
             if let image = model.image {
                 preview(of: image)
                 if !model.regions.isEmpty {
-                    Text("Click a box to blur/unblur")
+                    Text("Click a box to blur/unblur · Drag to app")
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                 }
@@ -66,7 +68,20 @@ struct HUDContentView: View {
         return Image(decorative: image, scale: 1)
             .resizable()
             .frame(width: width * factor, height: height * factor)
-            .overlay(RegionOverlayView(regions: model.regions, factor: factor, onToggle: model.toggle))
+            .overlay(RegionOverlayView(regions: model.regions, factor: factor,
+                                       hovered: hovered, onToggle: model.toggle))
+            .overlay(DragSourceView(
+                onClick: { point in
+                    if let index = RegionGeometry.index(at: point, in: model.regions, factor: factor) {
+                        model.toggle(index)
+                    }
+                },
+                onHover: { point in
+                    hovered = point.flatMap { RegionGeometry.index(at: $0, in: model.regions, factor: factor) }
+                },
+                dragContent: { model.dragContent },
+                onDragChanged: onDragChanged
+            ))
             .cornerRadius(4)
     }
 

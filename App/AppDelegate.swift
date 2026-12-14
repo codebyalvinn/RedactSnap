@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.hotKeyManager = hotKeyManager
         warmUp.start()
+        DragFileStore().cleanUp()
 
         statusItemController = StatusItemController(
             isHotKeyAvailable: appState.isHotKeyAvailable,
@@ -36,6 +37,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onGrantPermission: { [weak self] in self?.showPermissionWindow() },
             onEnterLicense: { [weak self] in self?.showLicenseWindow() }
         )
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        DragFileStore().cleanUp()
     }
 
     /// Titik masuk tunggal untuk hotkey dan menu.

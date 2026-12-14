@@ -25,8 +25,10 @@ final class QuickHUDPanel: NSPanel {
     }
 
     /// Pojok kanan bawah layar yang memuat kursor; fade + slide saat pertama muncul.
-    func show(model: HUDModel, onClose: @escaping () -> Void, onHover: @escaping (Bool) -> Void) {
-        let hosting = FirstMouseHostingView(rootView: HUDContentView(model: model, onClose: onClose))
+    func show(model: HUDModel, onClose: @escaping () -> Void, onHover: @escaping (Bool) -> Void,
+              onDragChanged: @escaping (Bool) -> Void) {
+        let content = HUDContentView(model: model, onClose: onClose, onDragChanged: onDragChanged)
+        let hosting = FirstMouseHostingView(rootView: content)
         hosting.hoverTracker.onChange = onHover
         contentView = hosting
 

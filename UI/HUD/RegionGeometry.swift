@@ -25,4 +25,11 @@ enum RegionGeometry {
         }
         return regions.indices.sorted { (layer(regions[$0]), $0) < (layer(regions[$1]), $1) }
     }
+
+    /// Kotak teratas pada titik pratinjau, mengikuti urutan gambar.
+    static func index(at point: CGPoint, in regions: [DetectedRegion], factor: CGFloat) -> Int? {
+        drawingOrder(of: regions).last { index in
+            hitRect(for: viewRect(for: regions[index].rect, factor: factor)).contains(point)
+        }
+    }
 }

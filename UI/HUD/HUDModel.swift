@@ -1,5 +1,6 @@
 import Combine
 import CoreGraphics
+import Foundation
 
 /// Isi satu HUD. Memegang gambar asli hanya selama HUD-nya hidup.
 @MainActor
@@ -15,7 +16,9 @@ final class HUDModel: ObservableObject {
     private let write: (PasteboardWriter.Payload) -> Bool
     /// Keadaan yang saat ini benar-benar ada di clipboard.
     private var committedRegions: [DetectedRegion]
+    private var committedPNG: Data?
     private var revision = 0
+    private var committedRevision = 0
     private var isSuperseded = false
     private(set) var renderTask: Task<Void, Never>?
 
@@ -34,9 +37,17 @@ final class HUDModel: ObservableObject {
         image = result.image
         regions = result.regions
         committedRegions = result.regions
+        committedPNG = result.payload.png
         original = result.original
         scale = result.scale
         self.write = write
+    }
+
+    /// Isi drag-out: hanya bila pratinjau, kotak, dan clipboard sudah sama. Selama render
+    /// berjalan hasilnya `nil`, agar gambar lama yang belum disensor tidak ikut terbawa.
+    var dragContent: (png: Data, preview: CGImage)? {
+        guard revision == committedRevision, let committedPNG, let image else { return nil }
+        return (committedPNG, image)
     }
 
     /// Redaksi baru dimulai: render yang masih berjalan tidak boleh menimpa clipboard.
@@ -60,11 +71,14 @@ final class HUDModel: ObservableObject {
             guard current == revision, !isSuperseded else { return }
             if let result, write(result.payload) {
                 committedRegions = snapshot
+                committedPNG = result.payload.png
+                committedRevision = current
                 image = result.image
                 status = .done(result.outcome)
                 copyCount += 1
             } else {
                 regions = committedRegions
+                committedRevision = current
                 status = .failed
             }
         }

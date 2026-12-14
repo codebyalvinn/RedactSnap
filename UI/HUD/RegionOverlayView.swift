@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// Kotak klik di atas pratinjau. Merah = diblur, putus-putus abu = terbuka.
+/// Outline kotak di atas pratinjau (mouse ditangani `DragSourceView`; tombol untuk VoiceOver). Merah = diblur, putus-putus abu = terbuka.
 struct RegionOverlayView: View {
     let regions: [DetectedRegion]
     /// Piksel gambar → pt pratinjau.
     let factor: CGFloat
+    let hovered: Int?
     let onToggle: (Int) -> Void
-
-    @State private var hovered: Int?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -34,15 +33,7 @@ struct RegionOverlayView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { inside in
-            if inside {
-                hovered = index
-            } else if hovered == index {
-                hovered = nil
-            }
-        }
         .accessibilityLabel(region.isRedacted ? "Unblur" : "Blur")
-        .help(region.isRedacted ? "Click to unblur" : "Click to blur")
         .position(x: hit.midX, y: hit.midY)
     }
 
