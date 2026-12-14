@@ -33,5 +33,5 @@ Jalankan pencocokan pola pada setiap token/baris hasil OCR untuk kategori beriku
     - `height = box.height * imageHeight`
 - **Rendering Sensor (`CIGaussianBlur`):**
   - Tambahkan padding `4–6 px` di sekeliling `CGRect` target agar tepi huruf tertutup sempurna.
-  - Terapkan `.clampedToExtent()` sebelum `CIGaussianBlur` (radius `12–18`), lalu `.cropped(to: targetRect)` sebelum menempelkannya kembali di atas `CIImage` asli agar tidak muncul efek pudar transparan di pinggir kotak sensor.
+  - Terapkan `.clampedToExtent()` sebelum `CIGaussianBlur` (radius `max(14, 0,4 × tinggi kotak)` px; radius tetap membuat teks besar masih terbaca), lalu `.cropped(to: targetRect)` sebelum menempelkannya kembali di atas `CIImage` asli agar tidak muncul efek pudar transparan di pinggir kotak sensor.
 - **Manajemen Memori:** Segera bebaskan buffer `CIImage` dan `CGImage` perantara setelah gambar final disalin ke `NSPasteboard` agar penggunaan RAM saat idle di Menu Bar tetap di bawah **50 MB**.

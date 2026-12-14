@@ -27,7 +27,7 @@
 
 ### Langkah 2 — Auto-Redact + Auto-Copy (tanpa UI, target < 1,0 dtk di Apple Silicon untuk area ≤ 1440p)
 1. OCR Vision → regex 5 kategori (email, API key/token, telepon, kartu+Luhn, IPv4).
-2. Token cocok → `CIGaussianBlur` (radius 14, padding 5 px) sesuai skill vision.
+2. Token cocok → `CIGaussianBlur` (radius = max(14, 0,4 × tinggi kotak) px, padding 5 px) sesuai skill vision.
 3. PNG final → `NSPasteboard.general` (tipe `.png` + `.tiff`).
 4. Jika 0 temuan: tetap copy gambar asli; HUD menampilkan "No sensitive data detected".
 
