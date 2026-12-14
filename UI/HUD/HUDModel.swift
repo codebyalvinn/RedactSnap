@@ -1,0 +1,72 @@
+import Combine
+import CoreGraphics
+
+/// Isi satu HUD. Memegang gambar asli hanya selama HUD-nya hidup.
+@MainActor
+final class HUDModel: ObservableObject {
+    @Published private(set) var status: HUDStatus
+    @Published private(set) var image: CGImage?
+    @Published private(set) var regions: [DetectedRegion]
+    /// Naik setiap clipboard ditulis ulang, untuk mengedipkan header.
+    @Published private(set) var copyCount = 0
+
+    private let original: CGImage?
+    private let scale: CGFloat
+    private let write: (PasteboardWriter.Payload) -> Bool
+    /// Keadaan yang saat ini benar-benar ada di clipboard.
+    private var committedRegions: [DetectedRegion]
+    private var revision = 0
+    private var isSuperseded = false
+    private(set) var renderTask: Task<Void, Never>?
+
+    /// Status tanpa gambar (menyiapkan atau gagal).
+    init(status: HUDStatus) {
+        self.status = status
+        original = nil
+        scale = 1
+        write = { _ in false }
+        regions = []
+        committedRegions = []
+    }
+
+    init(result: RedactionResult, write: @escaping (PasteboardWriter.Payload) -> Bool) {
+        status = .done(result.outcome)
+        image = result.image
+        regions = result.regions
+        committedRegions = result.regions
+        original = result.original
+        scale = result.scale
+        self.write = write
+    }
+
+    /// Redaksi baru dimulai: render yang masih berjalan tidak boleh menimpa clipboard.
+    func supersede() {
+        isSuperseded = true
+    }
+
+    func toggle(_ index: Int) {
+        guard let original, regions.indices.contains(index) else { return }
+        regions[index].isRedacted.toggle()
+        revision += 1
+        let current = revision
+        let snapshot = regions
+        let scale = scale
+        // `self` sengaja ditahan: klik lalu langsung tutup HUD tetap harus sampai ke clipboard.
+        renderTask = Task {
+            let result = try? await Task.detached(priority: .userInitiated) {
+                try RedactionPipeline.compose(original, regions: snapshot, scale: scale)
+            }.value
+            // Hanya klik terakhir yang menulis.
+            guard current == revision, !isSuperseded else { return }
+            if let result, write(result.payload) {
+                committedRegions = snapshot
+                image = result.image
+                status = .done(result.outcome)
+                copyCount += 1
+            } else {
+                regions = committedRegions
+                status = .failed
+            }
+        }
+    }
+}

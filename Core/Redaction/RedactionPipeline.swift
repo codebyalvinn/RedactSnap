@@ -10,13 +10,17 @@ enum RedactionPipeline {
         } catch {
             throw RedactionError.unreadable
         }
+        return try compose(image, regions: regions, scale: scale)
+    }
 
-        return try autoreleasepool {
+    /// Render ulang gambar asli sesuai kotak yang sedang disensor. Dipakai juga saat toggle.
+    static func compose(_ original: CGImage, regions: [DetectedRegion], scale: CGFloat) throws -> RedactionResult {
+        try autoreleasepool {
             let rects = regions.filter(\.isRedacted).map(\.rect)
-            var final = image
+            var final = original
             if !rects.isEmpty {
                 // Render gagal tidak boleh jatuh ke gambar asli: itu membocorkan data.
-                guard let rendered = BlurRenderer.render(image, redacting: rects) else {
+                guard let rendered = BlurRenderer.render(original, redacting: rects) else {
                     throw RedactionError.renderFailed
                 }
                 final = rendered
@@ -24,8 +28,12 @@ enum RedactionPipeline {
             guard let payload = PasteboardWriter.encode(final, scale: scale) else {
                 throw RedactionError.encodingFailed
             }
-            let outcome: RedactionOutcome = rects.isEmpty ? .nothingSensitive : .redacted(count: rects.count)
-            return RedactionResult(outcome: outcome, image: final, payload: payload)
+            // "Tidak ada data sensitif" hanya bila memang tidak ada temuan, bukan karena dibuka pengguna.
+            let outcome: RedactionOutcome = rects.isEmpty && regions.allSatisfy({ $0.category == nil })
+                ? .nothingSensitive
+                : .redacted(count: rects.count)
+            return RedactionResult(original: original, regions: regions, scale: scale,
+                                   outcome: outcome, image: final, payload: payload)
         }
     }
 }
