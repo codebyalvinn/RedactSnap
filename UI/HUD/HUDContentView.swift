@@ -1,21 +1,24 @@
 import SwiftUI
 
-/// Isi Quick-HUD (versi statis; interaksi kotak menyusul di H3S2).
+/// Isi Quick-HUD: header status, pratinjau dengan kotak yang bisa diklik, dan petunjuk.
 struct HUDContentView: View {
     static let maxPreviewSize = CGSize(width: 420, height: 280)
 
-    let status: HUDStatus
-    let image: CGImage?
+    @ObservedObject var model: HUDModel
     let onClose: () -> Void
+
+    @State private var isFlashing = false
 
     var body: some View {
         VStack(spacing: 8) {
             header
-            if let image {
-                Image(decorative: image, scale: 1)
-                    .resizable()
-                    .frame(width: previewSize(of: image).width, height: previewSize(of: image).height)
-                    .cornerRadius(4)
+            if let image = model.image {
+                preview(of: image)
+                if !model.regions.isEmpty {
+                    Text("Click a box to blur/unblur")
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                }
             }
         }
         .padding(10)
@@ -23,24 +26,26 @@ struct HUDContentView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .overlay(
             RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(status.isWarning ? Color.orange : Color.primary.opacity(0.15),
-                              lineWidth: status.isWarning ? 2 : 1)
+                .strokeBorder(model.status.isWarning ? Color.orange : Color.primary.opacity(0.15),
+                              lineWidth: model.status.isWarning ? 2 : 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 12))
+        .onChange(of: model.copyCount) { _ in flash() }
     }
 
     private var header: some View {
         HStack(spacing: 6) {
-            if status == .preparing {
+            if model.status == .preparing {
                 ProgressView()
                     .controlSize(.small)
             } else {
                 Circle()
-                    .fill(status.isWarning ? Color.orange : Color.green)
+                    .fill(model.status.isWarning ? Color.orange : Color.green)
                     .frame(width: 8, height: 8)
             }
-            Text(status.title)
+            Text(model.status.title)
                 .font(.system(size: 12, weight: .semibold))
+                .opacity(isFlashing ? 0.2 : 1)
             Spacer(minLength: 8)
             Button(action: onClose) {
                 Image(systemName: "xmark")
@@ -53,11 +58,22 @@ struct HUDContentView: View {
         .frame(height: 28)
     }
 
-    /// Aspect-fit dalam batas pratinjau, tanpa memperbesar gambar kecil.
-    private func previewSize(of image: CGImage) -> CGSize {
+    private func preview(of image: CGImage) -> some View {
+        // Aspect-fit dalam batas pratinjau, tanpa memperbesar gambar kecil.
         let width = CGFloat(image.width)
         let height = CGFloat(image.height)
         let factor = min(Self.maxPreviewSize.width / width, Self.maxPreviewSize.height / height, 1)
-        return CGSize(width: width * factor, height: height * factor)
+        return Image(decorative: image, scale: 1)
+            .resizable()
+            .frame(width: width * factor, height: height * factor)
+            .overlay(RegionOverlayView(regions: model.regions, factor: factor, onToggle: model.toggle))
+            .cornerRadius(4)
+    }
+
+    private func flash() {
+        isFlashing = true
+        withAnimation(.easeIn(duration: 0.35)) {
+            isFlashing = false
+        }
     }
 }

@@ -4,6 +4,8 @@ import SwiftUI
 /// Panel mengambang yang tidak mencuri fokus. `dismiss()` melepas seluruh buffer gambar.
 final class QuickHUDPanel: NSPanel {
     private static let margin: CGFloat = 20
+    private static let slide: CGFloat = 8
+    private static let duration: TimeInterval = 0.18
 
     init() {
         super.init(
@@ -19,25 +21,50 @@ final class QuickHUDPanel: NSPanel {
         hasShadow = true
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
+        animationBehavior = .none
     }
 
-    /// Pojok kanan bawah layar yang memuat kursor.
-    func show(status: HUDStatus, image: CGImage?, onClose: @escaping () -> Void) {
-        let hosting = FirstMouseHostingView(rootView: HUDContentView(status: status, image: image, onClose: onClose))
+    /// Pojok kanan bawah layar yang memuat kursor; fade + slide saat pertama muncul.
+    func show(model: HUDModel, onClose: @escaping () -> Void, onHover: @escaping (Bool) -> Void) {
+        let hosting = FirstMouseHostingView(rootView: HUDContentView(model: model, onClose: onClose))
+        hosting.hoverTracker.onChange = onHover
         contentView = hosting
+
         let size = hosting.fittingSize
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
         guard let area = screen?.visibleFrame else { return }
-        setFrame(
-            NSRect(x: area.maxX - size.width - Self.margin, y: area.minY + Self.margin,
-                   width: size.width, height: size.height),
-            display: true
-        )
+        let target = NSRect(x: area.maxX - size.width - Self.margin, y: area.minY + Self.margin,
+                            width: size.width, height: size.height)
+
+        guard !isVisible else {
+            setFrame(target, display: true)
+            return
+        }
+        alphaValue = 0
+        setFrame(target.offsetBy(dx: 0, dy: -Self.slide), display: true)
         orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Self.duration
+            animator().alphaValue = 1
+            animator().setFrame(target, display: true)
+        }
     }
 
-    func dismiss() {
+    func dismiss(animated: Bool) {
+        guard animated else {
+            release()
+            return
+        }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = Self.duration
+            animator().alphaValue = 0
+        }, completionHandler: { [self] in
+            release()
+        })
+    }
+
+    private func release() {
         orderOut(nil)
         contentView = nil
         close()

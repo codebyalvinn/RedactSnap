@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var permissionWindow: PermissionWindow?
     private let warmUp = OCRWarmUp()
     private let signposter = OSSignposter(subsystem: "com.redactsnap.app", category: "performance")
-    private var hud: QuickHUDPanel?
+    private let hud = HUDPresenter()
     /// Menandai redaksi terbaru, agar hasil lama yang telat tidak menimpa clipboard.
     private var generation = 0
 
@@ -46,7 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         guard !selectionOverlay.isActive else { return }
-        dismissHUD()
+        hud.dismiss(animated: false)
         logWindowCount("before overlay")
         selectionOverlay.begin { [weak self] selection in
             self?.handle(selection)
@@ -68,9 +68,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard let request = CaptureRequest(selection: selection) else {
             logger.error("capture failed: unknown display")
-            showHUD(.failed, image: nil)
+            showStatus(.failed)
             return
         }
+        hud.supersede()
         generation += 1
         let current = generation
         Task { await redact(request, generation: current) }
@@ -87,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try await ScreenCapturer.capture(request)
             }.value
             if !warmUp.isFinished {
-                showHUD(.preparing, image: nil)
+                showStatus(.preparing)
                 await warmUp.wait()
             }
             let result = try await Task.detached(priority: .userInitiated) {
@@ -95,33 +96,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }.value
             guard current == generation else { return }
             guard PasteboardWriter.write(result.payload) else {
-                showHUD(.failed, image: nil)
+                showStatus(.failed)
                 return
             }
             let milliseconds = Int(Date().timeIntervalSince(started) * 1000)
             logger.notice("redaction done: \(String(describing: result.outcome), privacy: .public), \(result.image.width, privacy: .public)x\(result.image.height, privacy: .public) px, \(milliseconds, privacy: .public) ms")
-            showHUD(.done(result.outcome), image: result.image)
+            hud.show(HUDModel(result: result, write: { PasteboardWriter.write($0) }))
         } catch RedactionError.unreadable {
             guard current == generation else { return }
             logger.error("redaction failed: text unreadable")
-            showHUD(.unreadable, image: nil)
+            showStatus(.unreadable)
         } catch {
             guard current == generation else { return }
             logger.error("redaction failed: \(String(describing: type(of: error)), privacy: .public)")
-            showHUD(.failed, image: nil)
+            showStatus(.failed)
         }
     }
 
-    private func showHUD(_ status: HUDStatus, image: CGImage?) {
-        let panel = hud ?? QuickHUDPanel()
-        hud = panel
-        panel.show(status: status, image: image) { [weak self] in self?.dismissHUD() }
-    }
-
-    private func dismissHUD() {
-        guard let panel = hud else { return }
-        panel.dismiss()
-        hud = nil
+    private func showStatus(_ status: HUDStatus) {
+        hud.show(HUDModel(status: status))
     }
 
     private func showPermissionWindow() {

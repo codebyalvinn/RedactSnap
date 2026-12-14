@@ -150,7 +150,7 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 | H2S1 | ✅ | 21 MB | 23 test hijau, 0 warning. Retina (SCScreenshotManager & SCStream): 400×300 pt → 800×600 px. Uji user: `⌘V` sesuai dari 10×10 pt sampai fullscreen. Tertunda: layar non-Retina (baru unit test), fallback di VM macOS 13. |
 | H2S2 | ✅ | 17 MB | 36 test hijau, 0 warning; OCR belum tersambung ke app (H3S1). Temuan: (1) Vision kadang menghapus spasi setelah label (mis. `Contact:email`) sehingga kotak token melebar ke kata sebelah, arah aman; (2) **OCR pertama makan 20 dtk** (muat model), berikutnya 0,1–0,6 dtk: harus diatasi di H3S1 karena timeout 3 dtk akan menyalin gambar tanpa sensor. |
 | H3S1 | ✅ | 34 MB | 46 test hijau. 30 redaksi nyata: 219–478 ms (sampai 2876×1796 px), RAM stabil 10 dtk setelah HUD tutup (butuh `LSEnvironment MallocLargeCache=0`) dan TIFF LZW. Warm-up OCR saat launch. Radius = max(14, 0,4 × tinggi kotak). OCR gagal/timeout → tidak menyalin apa pun. |
-| H3S2 | ◐ | – | Sedang jalan. |
+| H3S2 | ◐ | 36 MB | 57 test hijau, 0 warning. Terverifikasi otomatis: ketikan tetap masuk saat HUD tampil, klik unblur/blur (clipboard = awal setelah blur ulang), klik baris biasa, tidak hilang selama hover, hilang ±8 dtk, tampil di atas app fullscreen. Belum: cek user di TextEdit, pindah Space, outline hover. |
 | H4S1 | ☐ | – | |
 | H4S2 | ☐ | – | |
 
