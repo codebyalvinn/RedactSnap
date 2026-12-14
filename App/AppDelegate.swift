@@ -9,6 +9,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyManager: HotKeyManager?
     private var statusItemController: StatusItemController?
     private var permissionWindow: PermissionWindow?
+    private let warmUp = OCRWarmUp()
+    private let signposter = OSSignposter(subsystem: "com.redactsnap.app", category: "performance")
+    private var hud: QuickHUDPanel?
+    /// Menandai redaksi terbaru, agar hasil lama yang telat tidak menimpa clipboard.
+    private var generation = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let hotKeyManager = HotKeyManager { [weak self] in
@@ -20,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             logger.error("hotkey registration failed")
         }
         self.hotKeyManager = hotKeyManager
+        warmUp.start()
 
         statusItemController = StatusItemController(
             isHotKeyAvailable: appState.isHotKeyAvailable,
@@ -40,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         guard !selectionOverlay.isActive else { return }
+        dismissHUD()
         logWindowCount("before overlay")
         selectionOverlay.begin { [weak self] selection in
             self?.handle(selection)
@@ -61,30 +68,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard let request = CaptureRequest(selection: selection) else {
             logger.error("capture failed: unknown display")
+            showHUD(.failed, image: nil)
             return
         }
-        Task.detached(priority: .userInitiated) { [logger] in
-            await Self.captureToPasteboard(request, logger: logger)
+        generation += 1
+        let current = generation
+        Task { await redact(request, generation: current) }
+    }
+
+    private func redact(_ request: CaptureRequest, generation current: Int) async {
+        let started = Date()
+        let interval = signposter.beginInterval("redaction")
+        defer { signposter.endInterval("redaction", interval) }
+
+        do {
+            // Capture dulu, selagi layar masih seperti saat diseleksi.
+            let image = try await Task.detached(priority: .userInitiated) {
+                try await ScreenCapturer.capture(request)
+            }.value
+            if !warmUp.isFinished {
+                showHUD(.preparing, image: nil)
+                await warmUp.wait()
+            }
+            let result = try await Task.detached(priority: .userInitiated) {
+                try await RedactionPipeline.redact(image, scale: request.scale)
+            }.value
+            guard current == generation else { return }
+            guard PasteboardWriter.write(result.payload) else {
+                showHUD(.failed, image: nil)
+                return
+            }
+            let milliseconds = Int(Date().timeIntervalSince(started) * 1000)
+            logger.notice("redaction done: \(String(describing: result.outcome), privacy: .public), \(result.image.width, privacy: .public)x\(result.image.height, privacy: .public) px, \(milliseconds, privacy: .public) ms")
+            showHUD(.done(result.outcome), image: result.image)
+        } catch {
+            guard current == generation else { return }
+            logger.error("redaction failed: \(String(describing: type(of: error)), privacy: .public)")
+            showHUD(.failed, image: nil)
         }
     }
 
-    /// Sementara (H2S1): hasil mentah langsung ke clipboard. Diganti `RedactionPipeline` di H3S1.
-    private nonisolated static func captureToPasteboard(_ request: CaptureRequest, logger: Logger) async {
-        do {
-            let image = try await ScreenCapturer.capture(request)
-            let payload = autoreleasepool { PasteboardWriter.encode(image, scale: request.scale) }
-            guard let payload else {
-                logger.error("capture failed: encoding")
-                return
-            }
-            let width = image.width
-            let height = image.height
-            let written = await MainActor.run { PasteboardWriter.write(payload) }
-            logger.notice("captured \(width, privacy: .public)x\(height, privacy: .public) px, copied: \(written, privacy: .public)")
-        } catch {
-            let code = (error as NSError).code
-            logger.error("capture failed: \(String(describing: type(of: error)), privacy: .public) \(code, privacy: .public)")
-        }
+    private func showHUD(_ status: HUDStatus, image: CGImage?) {
+        let panel = hud ?? QuickHUDPanel()
+        hud = panel
+        panel.show(status: status, image: image) { [weak self] in self?.dismissHUD() }
+    }
+
+    private func dismissHUD() {
+        guard let panel = hud else { return }
+        panel.dismiss()
+        hud = nil
     }
 
     private func showPermissionWindow() {

@@ -57,6 +57,10 @@ targets:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSHumanReadableCopyright: "© 2026 RedactSnap"
         NSPrincipalClass: NSApplication
+        # malloc menyimpan buffer gambar yang sudah dibebaskan sebagai cache (±46 MB setelah
+        # capture fullscreen), sehingga RAM idle melewati anggaran 50 MB. Matikan cache itu.
+        LSEnvironment:
+          MallocLargeCache: "0"
         NSScreenCaptureUsageDescription: "RedactSnap needs Screen Recording access to capture the screen area you select. All text recognition and redaction happens locally on your Mac, with no internet connection and no uploads."
     # Sengaja TANPA blok `entitlements:` → tidak ada com.apple.security.app-sandbox
     # dan tidak ada com.apple.security.network.client (app non-sandbox tetap bisa memanggil aktivasi lisensi).
