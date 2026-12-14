@@ -8,12 +8,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let onGrantPermission: () -> Void
     private let permissionDot = NSView()
     private var grantPermissionItem: NSMenuItem?
+    private let licenseGate: LicenseGate
+    private let onEnterLicense: () -> Void
+    private var licenseStatusItem: NSMenuItem?
+    private var enterLicenseItem: NSMenuItem?
 
     init(
         isHotKeyAvailable: Bool,
+        licenseGate: LicenseGate,
         onRedactArea: @escaping () -> Void,
-        onGrantPermission: @escaping () -> Void
+        onGrantPermission: @escaping () -> Void,
+        onEnterLicense: @escaping () -> Void
     ) {
+        self.licenseGate = licenseGate
+        self.onEnterLicense = onEnterLicense
         self.onRedactArea = onRedactArea
         self.onGrantPermission = onGrantPermission
         super.init()
@@ -35,6 +43,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if !permissionDot.isHidden, PermissionGate.isGranted {
             setNeedsPermission(false)
         }
+        updateLicenseItems()
     }
 
     // Subview, bukan digambar ke ikon, agar ikon tetap template (ikut mode terang/gelap).
@@ -73,14 +82,23 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         grantPermissionItem = grant
         menu.addItem(.separator())
 
-        // Placeholder sampai TrialCounter & LicenseWindow dibuat (H4S1).
-        menu.addItem(makeDisabledItem("Trial: 20 of 20 left"))
-        menu.addItem(makeDisabledItem("Enter License Key…"))
+        let status = makeDisabledItem("")
+        menu.addItem(status)
+        licenseStatusItem = status
+        let enter = makeItem("Enter License Key…", action: #selector(enterLicense), key: "")
+        menu.addItem(enter)
+        enterLicenseItem = enter
+        updateLicenseItems()
         menu.addItem(.separator())
 
         menu.addItem(makeItem("About RedactSnap", action: #selector(showAbout), key: ""))
         menu.addItem(makeItem("Quit", action: #selector(quit), key: "q"))
         return menu
+    }
+
+    private func updateLicenseItems() {
+        licenseStatusItem?.title = licenseGate.menuTitle
+        enterLicenseItem?.isHidden = licenseGate.isLicensed
     }
 
     private func makeItem(_ title: String, action: Selector, key: String) -> NSMenuItem {
@@ -101,6 +119,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func grantPermission() {
         onGrantPermission()
+    }
+
+    @objc private func enterLicense() {
+        onEnterLicense()
     }
 
     @objc private func showAbout() {

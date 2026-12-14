@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let warmUp = OCRWarmUp()
     private let signposter = OSSignposter(subsystem: "com.redactsnap.app", category: "performance")
     private let hud = HUDPresenter()
+    private let licenseGate = LicenseGate()
+    private var licenseWindow: LicenseWindow?
     /// Menandai redaksi terbaru, agar hasil lama yang telat tidak menimpa clipboard.
     private var generation = 0
 
@@ -29,8 +31,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusItemController = StatusItemController(
             isHotKeyAvailable: appState.isHotKeyAvailable,
+            licenseGate: licenseGate,
             onRedactArea: { [weak self] in self?.redactArea() },
-            onGrantPermission: { [weak self] in self?.showPermissionWindow() }
+            onGrantPermission: { [weak self] in self?.showPermissionWindow() },
+            onEnterLicense: { [weak self] in self?.showLicenseWindow() }
         )
     }
 
@@ -43,6 +47,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } else {
                 logger.notice("redact ignored: screen recording not granted")
             }
+            return
+        }
+        guard licenseGate.canRedact else {
+            showLicenseWindow()
             return
         }
         guard !selectionOverlay.isActive else { return }
@@ -99,6 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 showStatus(.failed)
                 return
             }
+            licenseGate.recordSuccessfulRedaction()
             let milliseconds = Int(Date().timeIntervalSince(started) * 1000)
             logger.notice("redaction done: \(String(describing: result.outcome), privacy: .public), \(result.image.width, privacy: .public)x\(result.image.height, privacy: .public) px, \(milliseconds, privacy: .public) ms")
             hud.show(HUDModel(result: result, write: { PasteboardWriter.write($0) }))
@@ -115,6 +124,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showStatus(_ status: HUDStatus) {
         hud.show(HUDModel(status: status))
+    }
+
+    private func showLicenseWindow() {
+        hud.dismiss(animated: false)
+        if licenseWindow == nil {
+            licenseWindow = LicenseWindow(gate: licenseGate) { [weak self] in
+                self?.licenseWindow = nil
+            }
+        }
+        licenseWindow?.show()
     }
 
     private func showPermissionWindow() {
