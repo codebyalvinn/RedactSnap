@@ -16,8 +16,8 @@ struct RedactionDemo: View {
         .padding(14)
         .background(Color(nsColor: .textBackgroundColor).opacity(0.85),
                     in: RoundedRectangle(cornerRadius: Layout.cardCornerRadius, style: .continuous))
-        .rotationEffect(.degrees(-3))
-        .shadow(color: .purple.opacity(0.25), radius: 14, y: 8)
+        .rotationEffect(.degrees(-2))
+        .shadow(color: Brand.blue.opacity(0.18), radius: 14, y: 8)
         .accessibilityHidden(true)
         .onAppear {
             guard !Motion.isReduced else {

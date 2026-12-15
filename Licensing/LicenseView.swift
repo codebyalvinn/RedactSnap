@@ -23,10 +23,11 @@ struct LicenseView: View {
 
     private var activated: some View {
         VStack(spacing: Layout.sectionSpacing) {
-            HeroIcon(systemName: "checkmark.seal.fill", colors: [.green, .teal])
+            HeroIcon(systemName: "checkmark.seal.fill", tint: Brand.green)
             VStack(spacing: Layout.itemSpacing) {
                 Text("Licensed ✓")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .font(.system(size: 19, weight: .bold))
+                    .tracking(-0.3)
                 Text("Thank you. RedactSnap is unlocked on this Mac.")
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
@@ -42,7 +43,8 @@ struct LicenseView: View {
             HeroIcon(systemName: "key.fill")
             VStack(spacing: Layout.itemSpacing) {
                 Text("Enter License Key")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .font(.system(size: 19, weight: .bold))
+                    .tracking(-0.3)
                 Text(model.trialLine)
                     .foregroundColor(.secondary)
             }

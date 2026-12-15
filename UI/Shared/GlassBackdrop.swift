@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Latar kaca dengan dua gumpalan warna lembut yang bergeser pelan.
+/// Latar kaca bersih dengan dua semburat biru muda yang bergeser pelan.
 struct GlassBackdrop: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var isDrifting = false
@@ -11,24 +11,24 @@ struct GlassBackdrop: View {
                 Color(nsColor: .windowBackgroundColor)
             } else {
                 VisualEffectView(material: .popover, cornerRadius: 0)
-                blob(.purple, size: 260, x: isDrifting ? -90 : -150, y: isDrifting ? -190 : -140)
-                blob(.blue, size: 240, x: isDrifting ? 150 : 100, y: isDrifting ? 120 : 190)
-                blob(.pink, size: 180, x: isDrifting ? 120 : 170, y: isDrifting ? -150 : -210)
+                Brand.paper
+                glow(size: 300, opacity: 0.55, x: isDrifting ? -80 : -130, y: isDrifting ? -190 : -150)
+                glow(size: 240, opacity: 0.32, x: isDrifting ? 150 : 110, y: isDrifting ? 170 : 210)
             }
         }
         .ignoresSafeArea()
         .onAppear {
             guard !Motion.isReduced else { return }
-            withAnimation(.easeInOut(duration: 6).repeatForever(autoreverses: true)) {
+            withAnimation(.easeInOut(duration: 7).repeatForever(autoreverses: true)) {
                 isDrifting = true
             }
         }
     }
 
-    private func blob(_ color: Color, size: CGFloat, x: CGFloat, y: CGFloat) -> some View {
+    private func glow(size: CGFloat, opacity: Double, x: CGFloat, y: CGFloat) -> some View {
         // Gradien radial: lembut tanpa biaya filter blur.
         Circle()
-            .fill(RadialGradient(colors: [color.opacity(0.28), color.opacity(0)],
+            .fill(RadialGradient(colors: [Brand.lightBlue.opacity(opacity), Brand.lightBlue.opacity(0)],
                                  center: .center, startRadius: 0, endRadius: size / 2))
             .frame(width: size, height: size)
             .offset(x: x, y: y)

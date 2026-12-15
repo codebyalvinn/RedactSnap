@@ -17,13 +17,13 @@ struct CapsuleButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundColor(isPrimary ? .white : .primary)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(isPrimary ? .white : Brand.blue)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 8)
                 .background(background)
                 .clipShape(Capsule())
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+                .overlay(Capsule().strokeBorder(isPrimary ? Color.clear : Brand.blue.opacity(0.35), lineWidth: 1))
                 .opacity(isEnabled ? 1 : 0.45)
                 .scaleEffect(scale)
                 .animation(Motion.spring, value: scale)
@@ -39,9 +39,9 @@ struct CapsuleButtonStyle: ButtonStyle {
         @ViewBuilder
         private var background: some View {
             if isPrimary {
-                LinearGradient(colors: [.purple, .blue], startPoint: .leading, endPoint: .trailing)
+                Brand.blue.opacity(isHovered ? 0.88 : 1)
             } else {
-                Color.primary.opacity(isHovered ? 0.14 : 0.08)
+                Brand.blue.opacity(isHovered ? 0.1 : 0)
             }
         }
     }

@@ -42,7 +42,7 @@ struct HUDContentView: View {
                 .frame(width: 16, height: 16)
                 .scaleEffect(isPopped ? 1.4 : 1)
             Text(model.status.title)
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(.system(size: 12, weight: .semibold))
                 .lineLimit(2)
                 .minimumScaleFactor(0.85)
                 .id(model.status.title)
@@ -65,7 +65,7 @@ struct HUDContentView: View {
                 Text("Drag to app")
             }
         }
-        .font(.system(size: 10, design: .rounded))
+        .font(.system(size: 10))
         .foregroundColor(.secondary)
         .padding(.vertical, 1)
     }
@@ -78,7 +78,7 @@ struct HUDContentView: View {
         } else {
             Image(systemName: model.status.isWarning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                 .font(.system(size: 14))
-                .foregroundColor(model.status.isWarning ? .orange : .green)
+                .foregroundColor(model.status.isWarning ? .orange : Brand.green)
                 .accessibilityHidden(true)
         }
     }

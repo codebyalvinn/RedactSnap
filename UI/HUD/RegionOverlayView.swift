@@ -46,7 +46,7 @@ struct RegionOverlayView: View {
             shape.fill(Color.red.opacity(isHovered ? 0.18 : 0))
                 .overlay(shape.strokeBorder(Color.red, lineWidth: isHovered ? 2 : 1.5))
         } else if region.category != nil || isHovered {
-            shape.fill(Color.accentColor.opacity(isHovered ? 0.16 : 0))
+            shape.fill(Brand.blue.opacity(isHovered ? 0.16 : 0))
                 .overlay(shape.strokeBorder(Color.gray, style: StrokeStyle(lineWidth: isHovered ? 1.5 : 1, dash: [3, 2])))
         }
     }

@@ -13,25 +13,26 @@ struct PermissionView: View {
 
             VStack(spacing: Layout.itemSpacing) {
                 Text("RedactSnap needs Screen Recording access")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .font(.system(size: 19, weight: .bold))
+                    .tracking(-0.3)
                 Text("To blur secrets, RedactSnap must see the area you select. Here's exactly what happens:")
-                    .font(.system(size: 13, design: .rounded))
+                    .font(.system(size: 13))
                     .foregroundColor(.secondary)
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
 
             VStack(spacing: Layout.itemSpacing) {
-                FeatureCard(symbol: "viewfinder", tint: .blue,
+                FeatureCard(symbol: "viewfinder",
                             text: "Only the area you drag is captured", order: 0)
-                FeatureCard(symbol: "desktopcomputer", tint: .purple,
+                FeatureCard(symbol: "desktopcomputer",
                             text: "Text recognition runs on this Mac (Apple Vision). Nothing is uploaded, ever.", order: 1)
-                FeatureCard(symbol: "hand.raised.fill", tint: .pink,
+                FeatureCard(symbol: "hand.raised.fill",
                             text: "No account, no analytics, no tracking", order: 2)
             }
 
             Text("macOS will ask you to restart RedactSnap after you turn it on. That's normal.")
-                .font(.system(size: 12, design: .rounded))
+                .font(.system(size: 12))
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -64,7 +65,7 @@ struct PermissionView: View {
                 ProgressView()
                     .controlSize(.small)
                 Text("Waiting for permission…")
-                    .font(.system(size: 13, design: .rounded))
+                    .font(.system(size: 13))
                 Spacer()
                 Button("Not Now", action: onNotNow)
                     .keyboardShortcut(.cancelAction)

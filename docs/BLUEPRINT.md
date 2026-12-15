@@ -9,6 +9,9 @@
 3. **Clipboard selalu benar.** Isi `NSPasteboard` = persis yang terlihat di HUD, diperbarui di setiap toggle.
 4. **Hening di jaringan.** Satu-satunya request jaringan = aktivasi lisensi saat user menekan tombol Aktivasi.
 
+## 0b. Warna (selaras landing page)
+Latar `#FBFBFD`, teks `#262629`, aksen tunggal biru `#3C85E2` (`Brand.blue`), biru muda `#C5D7F1` untuk semburat latar, hijau `#74CB79` untuk status berhasil, merah hanya untuk kotak yang diblur. Tanpa ungu/pink. Sumber tunggal: `UI/Shared/Brand.swift`.
+
 ## 1. Alur inti (3 langkah)
 
 ```
