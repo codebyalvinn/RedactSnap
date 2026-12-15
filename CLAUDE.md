@@ -1,11 +1,12 @@
 # CLAUDE.md — RedactSnap v1.0
 
-Anda adalah engineer tunggal untuk RedactSnap: utilitas menu bar macOS yang memblur data sensitif di screenshot secara otomatis, 100% lokal. Target: **v1.0 notarized DMG dalam 9 sesi (Hari 1 Sesi 1 s.d. Hari 4 Sesi 3)**.
+Anda adalah engineer tunggal untuk RedactSnap: utilitas menu bar macOS yang memblur data sensitif di screenshot secara otomatis, 100% lokal. Target: **v1.0 notarized DMG dalam 10 sesi (Hari 1 Sesi 1 s.d. Hari 4 Sesi 3b)**.
 
 Sumber kebenaran, urut prioritas:
 1. File ini (aturan + milestone)
 2. `docs/BLUEPRINT.md` (scope & UX v1.0)
-3. `.claude/skills/*/SKILL.md` (detail teknis wajib)
+3. `docs/SHELF-SPEC.md` (Snap Shelf, Recall HUD, Genie drag; amandemen 2026-12-15)
+4. `.claude/skills/*/SKILL.md` (detail teknis wajib)
 
 ---
 
@@ -24,9 +25,9 @@ Sebelum menyentuh area berikut, **baca skill-nya dulu** di sesi itu, dan ikuti a
 Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan memilih sendiri.
 
 ### 1.2 Scope terkunci
-- Bangun **hanya** yang ada di `docs/BLUEPRINT.md` §1–§5.
-- Dilarang: Pixelate/Solid Bar, onboarding multi-halaman, shortcut kustom, Settings window, launch at login, riwayat/simpan file, anotasi, mode capture lain, regex kustom, auto-update, telemetri (daftar lengkap di BLUEPRINT §6).
-- Pengecualian yang disetujui user (2026-12-15): **Snap Clipboard**, riwayat gambar terenkripsi maks 1 jam di panel menu bar (BLUEPRINT §3). Larangan riwayat/simpan file lainnya tetap berlaku.
+- Bangun **hanya** yang ada di `docs/BLUEPRINT.md` §1–§5 dan `docs/SHELF-SPEC.md`.
+- **Amandemen 2026-12-15 (disetujui alvin):** riwayat terenkripsi (Snap Clipboard → Snap Shelf), Recall HUD `⌥⌘X`, Open at Login (opt-in), toast launch pertama, dan Genie drag dari shelf **masuk scope v1.0**. Detail: `docs/SHELF-SPEC.md`.
+- Dilarang: Pixelate/Solid Bar, onboarding multi-halaman, shortcut kustom, Settings window, simpan ke file selain riwayat terenkripsi, anotasi, mode capture lain, regex kustom, auto-update, telemetri (daftar lengkap di BLUEPRINT §6).
 - Ide di luar scope → tulis 1 baris di `docs/BACKLOG.md`, lalu lanjutkan pekerjaan. Jangan diimplementasikan, bahkan "sekalian".
 - Dilarang menambah dependensi SPM/CocoaPods/binary. v1.0 = **nol dependensi pihak ketiga** (hotkey via Carbon `RegisterEventHotKey`).
 
@@ -138,7 +139,11 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 - [ ] Build bersih, test hijau, RAM idle < 50 MB.
 - [ ] Tangkapan layar Light/Dark disetujui user.
 
-### Hari 4 · Sesi 3 — Hardening, notarisasi, DMG
+### Hari 4 · Sesi 3a — Snap Shelf, Recall HUD, Genie drag (amandemen 2026-12-15)
+**Kerjakan:** semua isi `docs/SHELF-SPEC.md` §1–§7: shelf horizontal menggantikan panel vertikal, fade blur tepi, flyout `menu ›`, label kartu, keyboard, Recall HUD `⌥⌘X`, drag dari shelf dengan Genie ke kursor dan Genie terbalik ke ikon menu bar saat drop gagal (pakai ulang `GenieAnimator`/`GenieGeometry`), Open at Login, toast launch pertama, format riwayat v2 (nama app di payload terenkripsi).
+**DoD:** daftar `docs/SHELF-SPEC.md` §8 (termasuk RAM idle Release ≤ 45 MB).
+
+### Hari 4 · Sesi 3b — Hardening, notarisasi, DMG (sebelumnya H4S3)
 **Kerjakan:** audit RAM & leak (Instruments Leaks, 1 run 5 menit); uji slice Intel (`arch -x86_64 build/.../RedactSnap.app/Contents/MacOS/RedactSnap`); AppIcon final; build Release → sign → notarize → staple → DMG sesuai skill `macos-notarize-dmg`.
 **DoD:**
 - [ ] Instruments Leaks: 0 leak di jalur pipeline/HUD; RAM idle final < 50 MB (catat angka).
@@ -161,7 +166,8 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 | H3S2 | ◐ | 36 MB | 57 test hijau, 0 warning. Terverifikasi otomatis: ketikan tetap masuk saat HUD tampil, klik unblur/blur (clipboard = awal setelah blur ulang), klik baris biasa, tidak hilang selama hover, hilang ±8 dtk, tampil di atas app fullscreen. Belum: cek user di TextEdit, pindah Space, outline hover. |
 | H4S1 | ◐ | 37 MB | 72 test hijau, 0 warning, Release universal. Terverifikasi otomatis (sandbox): trial habis → jendela lisensi, key salah → pesan error, aktivasi nyata → bertahan setelah restart; drag ke drop target uji menerima PNG + file; HUD bertahan selama drag; drag diblokir selama render toggle. Belum: drag ke Slack/Gmail/Discord/WhatsApp/Finder, cek `nettop`/LuLu oleh user. **Wajib sebelum rilis:** `organization_id` + URL checkout Polar produksi (Release sekarang sengaja tanpa konfigurasi lisensi). |
 | H4S2 | ◐ | 40 MB | Polish UI, putaran 2: bezel HUD 6 pt dan lebar mengikuti rasio, transisi terbang, Genie saat drag (irisan Core Animation, tanpa API privat), modal izin + lisensi kaca. 79 test hijau, 0 warning. Uji terotomasi: toggle, Esc/drop gagal → HUD kembali, drop berhasil → tertutup, 12 redaksi. Instance uji memakai `RS_DEFAULTS_SUITE` dan dipicu lewat menu agar tidak mengenai app yang terpasang. Palet disamakan dengan landing page (`Brand.swift`, aksen biru muda, tanpa ungu). Tambahan: panel menu bar kaca menggantikan NSMenu, Snap Clipboard (terenkripsi, hapus otomatis, undo/redo) dan Guide; 96 test hijau, RAM 48 MB setelah 16 redaksi (Debug, margin tipis). Menunggu persetujuan user; belum dilihat: Reduce Motion, HUD gagal OCR, drag ke app pihak ketiga. |
-| H4S3 | ☐ | – | Hardening, notarisasi, DMG |
+| H4S3a | ☐ | – | Snap Shelf + Recall HUD + Genie drag (SHELF-SPEC.md) |
+| H4S3b | ☐ | – | Hardening, notarisasi, DMG |
 
 ---
 

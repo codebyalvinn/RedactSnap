@@ -93,21 +93,9 @@ Perilaku:
 Semua teks UI, termasuk `NSScreenCaptureUsageDescription`, berbahasa Inggris (pasar global; diputuskan 14 Des 2026).
 
 ## 3. Menu bar (satu-satunya UI permanen)
-Ikon: SF Symbol `eye.slash.fill` (template). Klik membuka **panel kaca** (bukan NSMenu): Snap Clipboard di atas, menu di bawahnya.
-```
-Snap Clipboard (4)        ↶  ↷  🗑      ← undo/redo hapus, hapus semua
-[thumb] 3 redacted · Just now          ← klik = salin ulang; hover = tombol hapus
-[thumb] No sensitive data · 9 min ago
-Auto-delete                    1 hour ⌄
-──────────────
-Redact Area            ⌘⇧X
-Trial: 14 of 20 left        ← atau "Licensed ✓"
-Enter License Key…
-Guide                          >       ← hover/klik: jendela panduan pintasan di samping
-About RedactSnap
-Quit                   ⌘Q
-```
-**Snap Clipboard** (disetujui user 2026-12-15, pengecualian dari §6 "riwayat"):
+Ikon: SF Symbol `eye.slash.fill` (template). **Amandemen 2026-12-15:** klik ikon membuka **Snap Shelf** (jendela kaca horizontal berisi kartu riwayat yang di-scroll ke samping) dengan tombol `menu ›` yang membuka flyout berisi: Redact Area `⌘⇧X` · Open Recall HUD `⌥⌘X` · Trial/Buy atau Enter License Key… · Auto-delete · Open at Login · Guide · About · Quit `⌘Q`. Spesifikasi lengkap: `docs/SHELF-SPEC.md`. (Sebelum H4S3a selesai, build masih memakai panel vertikal.)
+
+**Riwayat terenkripsi** (disetujui user 2026-12-15, kini bagian v1.0):
 - Setiap hasil redaksi disimpan; toggle di HUD memperbarui entri yang sama, jadi isinya selalu = clipboard.
 - Penyimpanan: file terenkripsi AES-256-GCM (CryptoKit) di `~/Library/Caches/com.redactsnap.app/SnapClipboard`, kunci acak di Keychain (khusus Mac ini). Tanpa kunci = tidak menyimpan apa pun. Di RAM hanya metadata; thumbnail dibuat saat panel dibuka dan dilepas saat ditutup.
 - Hapus otomatis (pilihan di panel, bukan Settings window): Don't keep · 5 / 15 / 30 menit · **1 jam (default)** · Saat app quit. Pembersih jalan tiap 30 dtk, saat panel dibuka, dan saat launch/quit. Maks 30 gambar.
@@ -131,5 +119,7 @@ Quit                   ⌘Q
 | Hotkey bentrok (registrasi gagal) | Item menu tetap jalan; tampilkan "⌘⇧X unavailable" di menu. |
 
 ## 6. Di luar scope v1.0 (jangan dibangun)
-Pixelate / Solid Bar · onboarding multi-halaman · ubah shortcut · Settings window · launch at login · simpan ke file (riwayat terbatas = Snap Clipboard, §3) · anotasi/panah/teks · capture jendela/fullscreen/scroll · deteksi wajah/gambar · pola regex kustom · bahasa OCR selain en-US · auto-update (Sparkle) · telemetri apa pun.
+Pixelate / Solid Bar · onboarding multi-halaman · ubah shortcut · Settings window · simpan ke file (selain riwayat terenkripsi Snap Shelf) · anotasi/panah/teks · capture jendela/fullscreen/scroll · deteksi wajah/gambar · pola regex kustom · bahasa OCR selain en-US · auto-update (Sparkle) · telemetri apa pun.
 → Semua masuk backlog v1.1+.
+
+Catatan amandemen 2026-12-15: riwayat terenkripsi, Recall HUD `⌥⌘X`, dan Open at Login (opt-in) dikeluarkan dari daftar ini dan masuk v1.0 (lihat `docs/SHELF-SPEC.md`).

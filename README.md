@@ -19,6 +19,9 @@ Tekan `⌘⇧X`, pilih area, dan RedactSnap otomatis memblur email, API key, nom
 | Auto-copy | Hasil langsung ada di clipboard; tinggal `⌘V`. |
 | Quick-HUD | Pratinjau mengambang di pojok layar. Klik kotak teks mana pun untuk blur/unblur; clipboard ikut diperbarui. |
 | Drag-out | Seret pratinjau langsung ke Slack, Chrome, Discord, WhatsApp, atau Finder. |
+| Snap Shelf | Klik ikon menu bar: riwayat snap (terenkripsi, hapus otomatis) dalam deretan kartu yang di-scroll ke samping. Klik = salin ulang, drag = kirim ke app. |
+| Recall HUD | `⌥⌘X` membuka lagi hasil terakhir; `←` `→` untuk menelusuri riwayat. |
+| Open at Login | Opsional, aktifkan dari `menu ›`. |
 
 Belum ada di v1.0 (rencana v1.1+): gaya Pixelate/Solid Bar, onboarding multi-halaman, shortcut kustom. Daftar lengkap: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) §6.
 
@@ -32,7 +35,7 @@ Belum ada di v1.0 (rencana v1.1+): gaya Pixelate/Solid Bar, onboarding multi-hal
 ```
 
 - **Tidak ada server.** OCR memakai `VNRecognizeTextRequest` on-device; tidak ada model atau API cloud.
-- **Tidak ada penyimpanan.** Gambar hanya hidup di RAM selama HUD terbuka. File PNG sementara hanya dibuat saat drag-out (di `NSTemporaryDirectory()`) dan dibersihkan.
+- **Penyimpanan minimum dan terenkripsi.** Riwayat Snap Shelf disimpan sebagai hasil yang sudah diredaksi, dienkripsi AES-256-GCM dengan kunci Keychain khusus Mac ini, dan dihapus otomatis (default 1 jam; bisa dimatikan). Gambar asli tanpa sensor tidak pernah ditulis ke disk. File PNG sementara hanya dibuat saat drag-out dan dibersihkan.
 - **Tidak ada telemetri.** Tanpa SDK analitik, crash reporter pihak ketiga, atau "phone home".
 - **Satu-satunya request jaringan:** aktivasi lisensi, hanya saat Anda menekan **Activate**. Mengirim license key + label perangkat (nama Mac). Setelah aktif, app tidak pernah menghubungi internet lagi.
 - **Izin minimum:** hanya Screen Recording. Tidak perlu Accessibility, Full Disk Access, atau jaringan masuk.
@@ -48,13 +51,15 @@ RedactSnap/
 ├── App/                     # @main, AppDelegate, AppState, Info.plist (digenerate)
 ├── Core/Capture/            # izin, overlay seleksi area, ScreenCaptureKit
 ├── Core/Redaction/          # Vision OCR, SensitivePatterns (regex+Luhn), BlurRenderer
-├── UI/MenuBar/              # NSStatusItem + menu
+├── UI/MenuBar/              # NSStatusItem
+├── UI/SnapClipboard/        # Snap Shelf, flyout menu, Guide
 ├── UI/HUD/                  # NSPanel Quick-HUD, overlay toggle, drag-out
 ├── UI/Permission/           # modal izin Screen Recording
 ├── Licensing/               # TrialCounter, LicenseProvider, LicenseWindow
 ├── Resources/               # Assets.xcassets (AppIcon)
 ├── Tests/                   # unit test regex, Luhn, konversi koordinat
 ├── docs/BLUEPRINT.md        # spesifikasi UX v1.0
+├── docs/SHELF-SPEC.md       # Snap Shelf, Recall HUD, Genie drag (H4S3a)
 ├── CLAUDE.md                # aturan eksekusi Claude Code
 └── .claude/skills/          # 4 skill teknis (rujukan wajib)
 ```
@@ -110,6 +115,15 @@ Ikuti `.claude/skills/macos-notarize-dmg/SKILL.md`. Ringkasnya: archive Release 
 - Reset izin saat menguji modal: `tccutil reset ScreenCapture com.redactsnap.app`
 
 ---
+
+## Lanjutan pengembangan (untuk Claude Code)
+
+Sesi berikutnya adalah **H4S3a**, lalu **H4S3b** (notarisasi). Sebelum menulis kode:
+
+1. Baca `CLAUDE.md` (aturan + milestone H4S3a), lalu **`docs/SHELF-SPEC.md`** (spesifikasi lengkap + DoD).
+2. Acuan visual interaktif: https://claude.ai/artifact/5syWigSR2kKBZTEW7eLmHU (bukan kode; jangan disalin).
+3. Pakai ulang komponen yang ada: `MenuPanel`/`MenuPanelController` (shelf + flyout, logika hover Guide), `DragSourceNSView`/`DragFileStore` (drag), `GenieAnimator`/`GenieGeometry` (Genie ke kursor, dan terbalik ke ikon menu bar saat drop gagal), `SnapHistory`/`SnapStore` (riwayat).
+4. Jangan menambah fitur di luar SHELF-SPEC.md sebelum DMG notarized jadi; ide baru → `docs/BACKLOG.md`.
 
 ## Lisensi & pembelian
 - Trial: 20 redaksi gratis, lalu masukkan license key dari email pembelian lewat menu **Enter License Key…**.
