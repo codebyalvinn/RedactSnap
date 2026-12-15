@@ -3,7 +3,7 @@ import CoreGraphics
 /// Konversi kanvas ↔ gambar, crop, dan ukuran jendela. Murni, tanpa UI. Semua koordinat
 /// berorigin kiri-atas (kanvas `isFlipped`, gambar = piksel `CGImage`).
 enum EditorGeometry {
-    static let chromeHeight: CGFloat = 44 + 24
+    static let chromeHeight: CGFloat = 44 + 34 + 24
     static let canvasPadding: CGFloat = 24
     static let minWindow = CGSize(width: 720, height: 380)
     static let maxWindow = CGSize(width: 1200, height: 800)

@@ -14,10 +14,25 @@ final class EditorCanvasView: NSView {
     private var handleLayers: [CALayer] = []
     private let sizeLabel = CATextLayer()
 
+    private let itemsLayer = CALayer()
+    private var annotationLayers: [CAShapeLayer] = []
+    private let draftLayer = CAShapeLayer()
+    private let selectionLayer = CAShapeLayer()
+    private let wordsLayer = CAShapeLayer()
+    private let pickedLayer = CAShapeLayer()
+    private var draftRect: CGRect?
+    private var draftPoints: [CGPoint] = []
+    private var textAnchor: Int?
+
     private enum Drag {
         case newCrop(start: CGPoint)
         case resize(CropHandle)
         case move(last: CGPoint)
+        case moveItem(last: CGPoint)
+        case resizeItem(UUID, CropHandle)
+        case newBox(start: CGPoint)
+        case stroke
+        case text
     }
     private var drag: Drag?
     private var hoveredRegion: Int?
@@ -49,7 +64,20 @@ final class EditorCanvasView: NSView {
         sizeLabel.foregroundColor = NSColor.white.cgColor
         sizeLabel.backgroundColor = NSColor.black.withAlphaComponent(0.6).cgColor
         sizeLabel.cornerRadius = 9
-        [shadowLayer, imageLayer, dimLayer, cropBorder, sizeLabel].forEach { layer?.addSublayer($0) }
+        itemsLayer.masksToBounds = true
+        draftLayer.fillColor = nil
+        draftLayer.lineCap = .round
+        draftLayer.lineJoin = .round
+        selectionLayer.fillColor = nil
+        selectionLayer.strokeColor = NSColor(red: 0x3C / 255, green: 0x85 / 255, blue: 0xE2 / 255, alpha: 1).cgColor
+        selectionLayer.lineWidth = 1.5
+        selectionLayer.lineDashPattern = [5, 3]
+        wordsLayer.fillColor = NSColor(red: 0x3C / 255, green: 0x85 / 255, blue: 0xE2 / 255, alpha: 0.10).cgColor
+        wordsLayer.strokeColor = NSColor(red: 0x3C / 255, green: 0x85 / 255, blue: 0xE2 / 255, alpha: 0.35).cgColor
+        wordsLayer.lineWidth = 0.5
+        pickedLayer.fillColor = NSColor(red: 0x3C / 255, green: 0x85 / 255, blue: 0xE2 / 255, alpha: 0.38).cgColor
+        [wordsLayer, pickedLayer, selectionLayer, draftLayer].forEach { itemsLayer.addSublayer($0) }
+        [shadowLayer, imageLayer, itemsLayer, dimLayer, cropBorder, sizeLabel].forEach { layer?.addSublayer($0) }
         for _ in CropHandle.allCases {
             let handle = CALayer()
             handle.backgroundColor = NSColor.white.cgColor
@@ -88,6 +116,7 @@ final class EditorCanvasView: NSView {
         imageLayer.contentsRect = EditorGeometry.normalized(visible, in: document.imageSize)
         imageLayer.backgroundColor = document.previewImage == nil ? NSColor.black.withAlphaComponent(0.08).cgColor : nil
         updateRegions(document, display: display, visible: visible)
+        updateItems(document, display: display, visible: visible)
         updateCrop(document, display: display, visible: visible)
         window?.invalidateCursorRects(for: self)
     }
@@ -112,18 +141,7 @@ final class EditorCanvasView: NSView {
         }
     }
 
-    private func updateCrop(_ document: EditorDocument, display: CGRect, visible: CGRect) {
-        let draft = document.cropDraft
-        let active = document.tool == .crop && draft != nil
-        [dimLayer, cropBorder, sizeLabel].forEach { $0.isHidden = !active }
-        handleLayers.forEach { $0.isHidden = !active }
-        guard active, let draft else { return }
-        let frame = EditorGeometry.canvasRect(fromImage: draft, display: display, visible: visible)
-        let outer = CGMutablePath()
-        outer.addRect(display)
-        outer.addRect(frame)
-        dimLayer.path = outer
-        cropBorder.path = CGPath(rect: frame, transform: nil)
+    private func positionHandles(on frame: CGRect) {
         let points: [CropHandle: CGPoint] = [
             .topLeft: CGPoint(x: frame.minX, y: frame.minY), .top: CGPoint(x: frame.midX, y: frame.minY),
             .topRight: CGPoint(x: frame.maxX, y: frame.minY), .right: CGPoint(x: frame.maxX, y: frame.midY),
@@ -134,6 +152,142 @@ final class EditorCanvasView: NSView {
             let point = points[handle] ?? .zero
             layer.frame = CGRect(x: point.x - 4, y: point.y - 4, width: 8, height: 8)
         }
+    }
+
+    /// Bingkai kanvas kotak sensor yang terpilih (alat Select), atau nil.
+    private var selectedRedactionFrame: CGRect? {
+        guard let document, document.tool == .select, case .redaction(let id)? = document.selection,
+              let box = document.state.redactions.first(where: { $0.id == id }) else { return nil }
+        return EditorGeometry.canvasRect(fromImage: box.rect, display: display, visible: visible)
+    }
+
+    private var zoom: CGFloat { EditorGeometry.factor(visible: visible, display: display) }
+
+    /// Titik gambar → koordinat di dalam `itemsLayer` (berpusat di pojok kiri-atas tampilan).
+    private func local(_ point: CGPoint, display: CGRect, visible: CGRect) -> CGPoint {
+        let p = EditorGeometry.canvasPoint(fromImage: point, display: display, visible: visible)
+        return CGPoint(x: p.x - display.minX, y: p.y - display.minY)
+    }
+
+    private func updateItems(_ document: EditorDocument, display: CGRect, visible: CGRect) {
+        itemsLayer.frame = display
+        let f = EditorGeometry.factor(visible: visible, display: display)
+        let notes = document.state.annotations.filter { if case .pen = $0.kind { return true }; if case .marker = $0.kind { return true }; return false }
+        while annotationLayers.count < notes.count {
+            let layer = CAShapeLayer()
+            layer.fillColor = nil
+            layer.lineCap = .round
+            layer.lineJoin = .round
+            itemsLayer.insertSublayer(layer, at: 0)
+            annotationLayers.append(layer)
+        }
+        for (index, layer) in annotationLayers.enumerated() {
+            guard index < notes.count else { layer.isHidden = true; continue }
+            layer.isHidden = false
+            switch notes[index].kind {
+            case .pen(let points, let width):
+                style(layer, points: points, width: width, colorIndex: notes[index].colorIndex, marker: false, f: f, display: display, visible: visible)
+            case .marker(let points, let width):
+                style(layer, points: points, width: width, colorIndex: notes[index].colorIndex, marker: true, f: f, display: display, visible: visible)
+            default: layer.isHidden = true
+            }
+        }
+
+        // Pilihan.
+        if let item = document.selection, document.tool == .select, let box = document.state.bounds(of: item) {
+            let rect = EditorGeometry.canvasRect(fromImage: box, display: display, visible: visible)
+                .offsetBy(dx: -display.minX, dy: -display.minY).insetBy(dx: -2, dy: -2)
+            selectionLayer.path = CGPath(roundedRect: rect, cornerWidth: 3, cornerHeight: 3, transform: nil)
+            selectionLayer.isHidden = false
+        } else {
+            selectionLayer.isHidden = true
+        }
+
+        // Draf yang sedang digambar.
+        draftLayer.isHidden = true
+        if let rect = draftRect {
+            let r = EditorGeometry.canvasRect(fromImage: rect, display: display, visible: visible)
+                .offsetBy(dx: -display.minX, dy: -display.minY)
+            draftLayer.path = CGPath(rect: r, transform: nil)
+            let solid = document.redactStyle == .solidBar
+            draftLayer.fillColor = (solid ? NSColor(red: 0x26 / 255, green: 0x26 / 255, blue: 0x29 / 255, alpha: 0.9)
+                                          : NSColor.white.withAlphaComponent(0.3)).cgColor
+            draftLayer.strokeColor = NSColor.white.cgColor
+            draftLayer.lineWidth = 1.5
+            draftLayer.lineDashPattern = [4, 3]
+            draftLayer.opacity = 1
+            draftLayer.isHidden = false
+        } else if !draftPoints.isEmpty {
+            switch document.tool {
+            case .privacy:
+                let width = EditorLimits.privacyWidth(shortSide: min(document.imageSize.width, document.imageSize.height))
+                draftLayer.path = StrokePath.path(draftPoints.map { local($0, display: display, visible: visible) })
+                draftLayer.fillColor = nil
+                draftLayer.strokeColor = NSColor.white.cgColor
+                draftLayer.lineWidth = width * f
+                draftLayer.lineDashPattern = nil
+                draftLayer.opacity = 0.4
+                draftLayer.isHidden = false
+            case .pen, .marker:
+                let marker = document.tool == .marker
+                let side = min(document.imageSize.width, document.imageSize.height)
+                style(draftLayer, points: draftPoints,
+                      width: marker ? EditorLimits.markerWidth(shortSide: side) : EditorLimits.penWidth(shortSide: side),
+                      colorIndex: marker ? document.markerColor : document.penColor, marker: marker, f: f, display: display, visible: visible)
+                draftLayer.isHidden = false
+            default: break
+            }
+        }
+
+        // Salin teks.
+        let showWords = document.tool == .text && !document.words.isEmpty
+        wordsLayer.isHidden = !showWords
+        pickedLayer.isHidden = !showWords || document.textRange == nil
+        if showWords {
+            let all = CGMutablePath()
+            for index in document.words.indices {
+                all.addRect(EditorGeometry.canvasRect(fromImage: document.sourceRect(ofWord: index), display: display, visible: visible)
+                    .offsetBy(dx: -display.minX, dy: -display.minY))
+            }
+            wordsLayer.path = all
+            if let range = document.textRange, range.upperBound < document.words.count {
+                let picked = CGMutablePath()
+                for index in range {
+                    picked.addRect(EditorGeometry.canvasRect(fromImage: document.sourceRect(ofWord: index), display: display, visible: visible)
+                        .offsetBy(dx: -display.minX, dy: -display.minY))
+                }
+                pickedLayer.path = picked
+            }
+        }
+    }
+
+    private func style(_ layer: CAShapeLayer, points: [CGPoint], width: CGFloat, colorIndex: Int, marker: Bool,
+                       f: CGFloat, display: CGRect, visible: CGRect) {
+        layer.path = StrokePath.path(points.map { local($0, display: display, visible: visible) })
+        layer.strokeColor = AnnotationPalette.color(colorIndex)
+        layer.fillColor = nil
+        layer.lineWidth = max(width * f, 1)
+        layer.lineDashPattern = nil
+        layer.opacity = marker ? Float(EditorLimits.markerAlpha) : 1
+    }
+
+    private func updateCrop(_ document: EditorDocument, display: CGRect, visible: CGRect) {
+        let draft = document.cropDraft
+        let active = document.tool == .crop && draft != nil
+        [dimLayer, cropBorder, sizeLabel].forEach { $0.isHidden = !active }
+        if !active { handleLayers.forEach { $0.isHidden = !(selectedRedactionFrame != nil) } }
+        else { handleLayers.forEach { $0.isHidden = false } }
+        guard active, let draft else {
+            if let frame = selectedRedactionFrame { positionHandles(on: frame) }
+            return
+        }
+        let frame = EditorGeometry.canvasRect(fromImage: draft, display: display, visible: visible)
+        let outer = CGMutablePath()
+        outer.addRect(display)
+        outer.addRect(frame)
+        dimLayer.path = outer
+        cropBorder.path = CGPath(rect: frame, transform: nil)
+        positionHandles(on: frame)
         sizeLabel.string = "\(Int(draft.width.rounded())) × \(Int(draft.height.rounded())) px"
         let labelSize = CGSize(width: 92, height: 18)
         sizeLabel.frame = CGRect(x: min(frame.maxX - labelSize.width - 6, bounds.maxX - labelSize.width - 4),
@@ -145,7 +299,8 @@ final class EditorCanvasView: NSView {
 
     override func resetCursorRects() {
         guard let document else { return }
-        addCursorRect(bounds, cursor: document.tool == .crop ? .crosshair : .arrow)
+        let cursor: NSCursor = document.tool == .text ? .iBeam : (document.tool == .crop || document.tool.drawsOnCanvas ? .crosshair : .arrow)
+        addCursorRect(bounds, cursor: cursor)
         guard document.tool == .select, document.mode == .live else { return }
         for region in document.state.autoRegions {
             let rect = EditorGeometry.canvasRect(fromImage: region.rect, display: display, visible: visible)
@@ -200,7 +355,36 @@ final class EditorCanvasView: NSView {
         guard let document else { return }
         switch document.tool {
         case .select:
-            if let id = regionID(at: event) { document.toggleRegion(id: id) }
+            let canvas = convert(event.locationInWindow, from: nil)
+            let point = imagePoint(event)
+            if case .redaction(let id)? = document.selection, let frame = selectedRedactionFrame,
+               let handle = EditorGeometry.handle(at: canvas, in: frame) {
+                document.beginDrag()
+                drag = .resizeItem(id, handle)
+            } else if let item = document.state.hitItem(at: point, tolerance: 6 / max(zoom, 0.05)) {
+                document.selection = item
+                document.beginDrag()
+                drag = .moveItem(last: point)
+                refresh()
+            } else if let id = regionID(at: event) {
+                document.selection = nil
+                document.toggleRegion(id: id)
+            } else if document.selection != nil {
+                document.selection = nil
+                refresh()
+            }
+        case .box:
+            drag = .newBox(start: imagePoint(event))
+        case .privacy, .pen, .marker:
+            drag = .stroke
+            draftPoints = [clamped(imagePoint(event))]
+        case .text:
+            drag = .text
+            let point = imagePoint(event)
+            let local = CGPoint(x: point.x - document.state.cropRect.minX, y: point.y - document.state.cropRect.minY)
+            textAnchor = TextExtraction.index(at: local, in: document.words)
+            document.textRange = textAnchor.map { $0...$0 }
+            refresh()
         case .crop:
             guard let draft = document.cropDraft else { return }
             let canvas = convert(event.locationInWindow, from: nil)
@@ -216,10 +400,49 @@ final class EditorCanvasView: NSView {
         }
     }
 
+    private func clamped(_ point: CGPoint) -> CGPoint {
+        let size = document?.imageSize ?? .zero
+        return CGPoint(x: min(max(point.x, 0), size.width), y: min(max(point.y, 0), size.height))
+    }
+
     override func mouseDragged(with event: NSEvent) {
-        guard let document, document.tool == .crop, let draft = document.cropDraft, let drag else { return }
-        let bounds = CGRect(origin: .zero, size: document.imageSize)
+        guard let document, let drag else { return }
+        let imageBounds = CGRect(origin: .zero, size: document.imageSize)
         let point = imagePoint(event)
+        switch drag {
+        case .moveItem(let last):
+            guard let item = document.selection else { return }
+            document.updateDrag(document.state.moving(item, by: CGSize(width: point.x - last.x, height: point.y - last.y)))
+            self.drag = .moveItem(last: point)
+            return
+        case .resizeItem(let id, let handle):
+            document.updateDrag(document.state.resizingRedaction(id, handle: handle, to: clamped(point),
+                                                                 lockAspect: event.modifierFlags.contains(.shift)))
+            return
+        case .newBox(let start):
+            let end = clamped(point)
+            draftRect = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(start.x - end.x), height: abs(start.y - end.y))
+            refresh()
+            return
+        case .stroke:
+            let next = clamped(point)
+            if let last = draftPoints.last, hypot(next.x - last.x, next.y - last.y) >= max(1 / max(zoom, 0.05), 1) {
+                draftPoints.append(next)
+                refresh()
+            }
+            return
+        case .text:
+            let local = CGPoint(x: point.x - document.state.cropRect.minX, y: point.y - document.state.cropRect.minY)
+            if let anchor = textAnchor, let index = TextExtraction.index(at: local, in: document.words, slack: 14) {
+                document.textRange = min(anchor, index)...max(anchor, index)
+                refresh()
+            }
+            return
+        default:
+            break
+        }
+        guard document.tool == .crop, let draft = document.cropDraft else { return }
+        let bounds = imageBounds
         switch drag {
         case .newCrop(let start):
             document.cropDraft = EditorGeometry.newCrop(from: start, to: point, bounds: bounds)
@@ -229,11 +452,36 @@ final class EditorCanvasView: NSView {
         case .move(let last):
             document.cropDraft = EditorGeometry.move(draft, by: CGSize(width: point.x - last.x, height: point.y - last.y), within: bounds)
             self.drag = .move(last: point)
+        default:
+            break
         }
     }
 
     override func mouseUp(with event: NSEvent) {
+        guard let document else { drag = nil; return }
+        switch drag {
+        case .moveItem, .resizeItem:
+            document.endDrag()
+        case .newBox:
+            if let rect = draftRect { document.addRedaction(rect) }
+        case .stroke:
+            let points = StrokePath.thinned(draftPoints, minimumDistance: 1)
+            if !points.isEmpty {
+                switch document.tool {
+                case .privacy: document.addPrivacyStroke(points)
+                case .pen: document.addStroke(points, marker: false)
+                case .marker: document.addStroke(points, marker: true)
+                default: break
+                }
+            }
+        default:
+            break
+        }
         drag = nil
+        draftRect = nil
+        draftPoints = []
+        textAnchor = nil
+        refresh()
     }
 }
 

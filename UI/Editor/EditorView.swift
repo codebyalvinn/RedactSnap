@@ -19,6 +19,7 @@ struct EditorView: View {
                 }
             }
             .background(isFlashing ? Brand.blue.opacity(0.25) : Color.clear)
+            EditorOptionsBar(document: document)
             Divider().opacity(0.5)
             EditorCanvas(document: document)
                 .accessibilityElement()

@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import XCTest
 @testable import RedactSnap
@@ -229,5 +230,39 @@ final class EditorToolsTests: XCTestCase {
         let words = [word("a", x: 0), word("b", x: 60)]
         XCTAssertEqual(TextExtraction.index(at: CGPoint(x: 70, y: 15), in: words), 1)
         XCTAssertNil(TextExtraction.index(at: CGPoint(x: 300, y: 15), in: words))
+    }
+
+    // MARK: OCR nyata (salin teks)
+
+    private func textImage(_ words: [(String, CGFloat)]) -> CGImage {
+        let width = 900, height = 160
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue)!
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let nsContext = NSGraphicsContext(cgContext: context, flipped: false)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = nsContext
+        for (text, x) in words {
+            (text as NSString).draw(at: CGPoint(x: x, y: 50), withAttributes: [.font: NSFont.systemFont(ofSize: 64), .foregroundColor: NSColor.black])
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        return context.makeImage()!
+    }
+
+    func testRecognizeWordsAndRedactedTextIsNeverCopied() async throws {
+        let image = textImage([("Hello", 20), ("Secret", 330), ("World", 650)])
+        let found = try await TextRecognizer.recognizeWords(in: image, timeout: 10)
+        let joined = found.map(\.text).joined(separator: " ").lowercased()
+        XCTAssertTrue(joined.contains("hello") && joined.contains("secret") && joined.contains("world"), "OCR kata dasar")
+
+        // Sensor Solid Bar di atas "Secret", lalu OCR hasil render: kata itu tidak boleh terbaca.
+        var state = EditorState(imageSize: CGSize(width: image.width, height: image.height))
+        state = try XCTUnwrap(state.addingRedaction(CGRect(x: 310, y: 20, width: 300, height: 110), style: .solidBar)).state
+        let redacted = try XCTUnwrap(EditorRenderer.render(image, state: state, applyCrop: true))
+        let after = try await TextRecognizer.recognizeWords(in: redacted, timeout: 10)
+        let text = TextExtraction.copyableText(words: after, redactions: [state.redactions[0].rect], mode: .live).lowercased()
+        XCTAssertFalse(text.contains("secret"))
+        XCTAssertTrue(text.contains("hello"))
     }
 }

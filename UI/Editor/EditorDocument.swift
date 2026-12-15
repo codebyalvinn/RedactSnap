@@ -20,6 +20,15 @@ final class EditorDocument: ObservableObject {
     @Published private(set) var hasChanges = false
     @Published private(set) var previewImage: CGImage?
     @Published var tool: EditorTool = .select
+    @Published var redactStyle: RedactionStyle = .blur
+    @Published var penColor = AnnotationPalette.defaultPen
+    @Published var markerColor = AnnotationPalette.defaultMarker
+    @Published var selection: EditorItemID?
+    enum TextLoad { case idle, loading, ready, empty, failed }
+    @Published private(set) var textLoad = TextLoad.idle
+    /// Kata yang boleh disalin, dalam piksel hasil crop (OCR dijalankan pada gambar yang sudah tersensor).
+    @Published private(set) var words: [OCRWord] = []
+    @Published var textRange: ClosedRange<Int>?
     /// Bingkai crop yang sedang diedit (piksel sumber); `nil` di luar alat Crop.
     @Published var cropDraft: CGRect?
     @Published var isConfirmingDiscard = false
@@ -33,6 +42,10 @@ final class EditorDocument: ObservableObject {
     private var previewFactor: CGFloat = 1
     private var history: EditHistory<EditorState>
     private var previewGeneration = 0
+    private var revision = 0
+    private var wordsRevision = -1
+    private var wordsTask: Task<Void, Never>?
+    private var dragBase: EditorState?
     private var previewTask: Task<Void, Never>?
     private var messageTask: Task<Void, Never>?
 
@@ -74,7 +87,7 @@ final class EditorDocument: ObservableObject {
         let generation = previewGeneration
         guard let base = previewBase else { return }
         // Mode committed tanpa kotak: pratinjau = basis, tanpa render.
-        if state.autoRegions.isEmpty {
+        if state.autoRegions.isEmpty, state.redactions.isEmpty, state.privacyStrokes.isEmpty {
             previewImage = base
             return
         }
@@ -105,8 +118,136 @@ final class EditorDocument: ObservableObject {
         guard new != tool else { return }
         if tool == .crop { applyCrop() }
         tool = new
+        if new != .select { selection = nil }
+        textRange = nil
         cropDraft = new == .crop ? state.cropRect : nil
+        if new == .text { loadWords() }
     }
+
+    // MARK: Item buatan pengguna
+
+    private func reject() { show(message: "Item limit reached (\(EditorLimits.maxItems))", for: 2) }
+
+    private var shortSide: CGFloat { min(state.imageSize.width, state.imageSize.height) }
+
+    func addRedaction(_ rect: CGRect) {
+        guard let result = state.addingRedaction(rect, style: redactStyle) else {
+            if state.isAtItemLimit { reject() }
+            return
+        }
+        commit(result.state)
+        selection = result.item
+    }
+
+    func addPrivacyStroke(_ points: [CGPoint]) {
+        guard let result = state.addingPrivacyStroke(points, width: EditorLimits.privacyWidth(shortSide: shortSide)) else {
+            if state.isAtItemLimit { reject() }
+            return
+        }
+        commit(result.state)
+    }
+
+    func addStroke(_ points: [CGPoint], marker: Bool) {
+        let kind: AnnotationKind = marker
+            ? .marker(points: points, width: EditorLimits.markerWidth(shortSide: shortSide))
+            : .pen(points: points, width: EditorLimits.penWidth(shortSide: shortSide))
+        guard let result = state.addingAnnotation(kind, colorIndex: marker ? markerColor : penColor) else {
+            if state.isAtItemLimit { reject() }
+            return
+        }
+        commit(result.state)
+    }
+
+    func deleteSelection() {
+        guard let item = selection else { return }
+        selection = nil
+        commit(state.removing(item))
+    }
+
+    /// Warna: mengubah warna alat aktif dan, bila ada anotasi terpilih, warnanya.
+    func setColor(_ index: Int) {
+        guard (1...AnnotationPalette.count).contains(index) else { return }
+        if tool == .marker { markerColor = index } else { penColor = index }
+        if let item = selection, case .annotation = item { commit(state.recoloring(item, to: index)) }
+    }
+
+    func setStyle(_ style: RedactionStyle) {
+        redactStyle = style
+        if let item = selection, case .redaction = item { commit(state.restyling(item, to: style)) }
+    }
+
+    /// Seret (pindah/ubah ukuran) tanpa satu langkah undo per gerakan: satu langkah di `endDrag`.
+    func beginDrag() { dragBase = state }
+
+    func updateDrag(_ next: EditorState) {
+        guard dragBase != nil, next != state else { return }
+        state = next
+        renderPreview()
+    }
+
+    func endDrag() {
+        guard let base = dragBase else { return }
+        dragBase = nil
+        guard state != base else { return }
+        let final = state
+        state = base           // `history.present` masih base; push lalu sinkron
+        commit(final)
+    }
+
+    // MARK: Salin teks
+
+    /// OCR pada gambar yang sudah tersensor + crop, jadi teks tersensor tidak pernah terbaca.
+    func loadWords() {
+        guard let source, wordsRevision != revision else { return }
+        wordsRevision = revision
+        textLoad = .loading
+        words = []
+        textRange = nil
+        wordsTask?.cancel()
+        let snapshot = state
+        let mode = mode
+        let currentRevision = revision
+        wordsTask = Task {
+            let result: [OCRWord]? = await Task.detached(priority: .userInitiated) {
+                guard let image = EditorRenderer.render(source, state: snapshot, applyCrop: true) else { return nil }
+                guard let found = try? await TextRecognizer.recognizeWords(in: image, timeout: 8) else { return nil }
+                let origin = snapshot.cropRect.origin
+                func local(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: -origin.x, dy: -origin.y) }
+                var covered = snapshot.activeRegions().map { local($0.rect.insetBy(dx: -BlurRenderer.padding, dy: -BlurRenderer.padding)) }
+                covered += snapshot.redactions.map { local($0.rect) }
+                covered += snapshot.privacyStrokes.flatMap { $0.coverRects.map(local) }
+                return TextExtraction.copyable(words: found, redactions: covered, mode: mode)
+            }.value
+            guard !Task.isCancelled, currentRevision == revision else { return }
+            if let result {
+                words = result
+                textLoad = result.isEmpty ? .empty : .ready
+            } else {
+                textLoad = .failed
+            }
+        }
+    }
+
+    /// Kotak kata dalam piksel gambar sumber.
+    func sourceRect(ofWord index: Int) -> CGRect {
+        guard words.indices.contains(index) else { return .null }
+        return words[index].rect.offsetBy(dx: state.cropRect.minX, dy: state.cropRect.minY)
+    }
+
+    /// Menyalin kata terpilih (atau semuanya) sebagai teks biasa. Mengembalikan jumlah kata.
+    @discardableResult
+    func copyText(all: Bool = false) -> Int {
+        let chosen: [OCRWord]
+        if !all, let range = textRange, range.upperBound < words.count { chosen = Array(words[range]) } else { chosen = words }
+        guard !chosen.isEmpty else { show(message: textLoad == .loading ? "Still reading text…" : "No text to copy"); return 0 }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(TextExtraction.text(from: chosen), forType: .string)
+        show(message: "Copied \(chosen.count) word\(chosen.count == 1 ? "" : "s")")
+        return chosen.count
+    }
+
+    func selectAllText() { if !words.isEmpty { textRange = 0...(words.count - 1) } }
 
     /// Menerapkan bingkai crop sebagai satu langkah undo.
     func applyCrop() {
@@ -150,11 +291,14 @@ final class EditorDocument: ObservableObject {
     }
 
     private func sync() {
+        revision += 1
+        if let item = selection, state.bounds(of: item) == nil, history.present.bounds(of: item) == nil { selection = nil }
         state = history.present
         canUndo = history.canUndo
         canRedo = history.canRedo
         hasChanges = history.hasChanges
         renderPreview()
+        if tool == .text { loadWords() } else { textLoad = .idle; wordsRevision = -1 }
     }
 
     func flash() { flashCount += 1 }
@@ -187,7 +331,7 @@ final class EditorDocument: ObservableObject {
         let scale = scale
         let baked = mode == .committed ? bakedCount : 0
         let payload: PasteboardWriter.Payload? = await Task.detached(priority: .userInitiated) {
-            guard let image = EditorRenderer.render(source, state: snapshot, applyCrop: true) else { return nil }
+            guard let image = EditorRenderer.render(source, state: snapshot, applyCrop: true, drawsAnnotations: true) else { return nil }
             return PasteboardWriter.encode(image, scale: scale)
         }.value
         guard let payload else { return nil }
@@ -199,6 +343,8 @@ final class EditorDocument: ObservableObject {
     func release() {
         previewTask?.cancel()
         messageTask?.cancel()
+        wordsTask?.cancel()
+        words = []
         source = nil
         previewBase = nil
         previewImage = nil

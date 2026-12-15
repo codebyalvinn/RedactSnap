@@ -116,9 +116,15 @@ final class EditorController: NSObject, NSWindowDelegate {
         let flags = event.modifierFlags.intersection([.command, .option, .control])
         guard flags.isEmpty else { return false }
         switch event.keyCode {
+        case 51, 117: // ⌫ / ⌦
+            guard document.selection != nil else { return false }
+            document.deleteSelection()
+            return true
         case 53: // Esc
             if document.isConfirmingDiscard { close() }
             else if document.tool == .crop { document.cancelCrop() }
+            else if document.selection != nil { document.selection = nil }
+            else if document.tool != .select { document.selectTool(.select) }
             else { requestClose() }
             return true
         case 36, 76: // ↩
@@ -132,6 +138,15 @@ final class EditorController: NSObject, NSWindowDelegate {
         switch event.charactersIgnoringModifiers?.lowercased() {
         case "v": document.selectTool(.select); return true
         case "c": document.selectTool(.crop); return true
+        case "r": document.selectTool(.box); return true
+        case "b": document.selectTool(.privacy); return true
+        case "p": document.selectTool(.pen); return true
+        case "m": document.selectTool(.marker); return true
+        case "t": document.selectTool(.text); return true
+        case "1", "2", "3", "4", "5":
+            guard let digit = event.charactersIgnoringModifiers.flatMap({ Int($0) }) else { return false }
+            document.setColor(digit)
+            return true
         default: return false
         }
     }
@@ -143,7 +158,13 @@ final class EditorController: NSObject, NSWindowDelegate {
         switch event.charactersIgnoringModifiers?.lowercased() {
         case "z": shift ? document.redo() : document.undo(); return true
         case "w": requestClose(); return true
-        case "c": finish(closeAfter: false); return true   // tanpa seleksi teks: salin gambar hasil
+        case "c":
+            // Alat Salin Teks: teks terpilih (atau semua); selain itu gambar hasil.
+            if document.tool == .text { document.copyText() } else { finish(closeAfter: false) }
+            return true
+        case "a" where document.tool == .text:
+            document.selectAllText()
+            return true
         default: return false
         }
     }
