@@ -30,7 +30,7 @@ final class HotKeyManager {
         )
         let installStatus = InstallEventHandler(
             GetApplicationEventTarget(),
-            { event, _, userData in
+            { _, event, userData in
                 guard let userData, let event else { return OSStatus(eventNotHandledErr) }
                 let manager = Unmanaged<HotKeyManager>.fromOpaque(userData).takeUnretainedValue()
                 var pressed = EventHotKeyID()
