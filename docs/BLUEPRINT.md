@@ -45,6 +45,7 @@
 ```
 | Aspek | Spesifikasi |
 |---|---|
+| Tampilan | Material `.hudWindow`, sudut 14 pt, border 0,5 pt, bayangan lembut; Reduce Transparency → warna solid, Reduce Motion → fade saja. |
 | Posisi | Pojok kanan bawah layar yang memuat kursor, margin 20 pt; muncul dengan fade + slide 8 pt (0,18 dtk). |
 | Panel | `NSPanel` non-activating sesuai skill appkit-hud-bridge (fokus app aktif tidak dicuri). |
 | Kotak sensitif | Blur aktif, outline merah 1,5 pt. Klik → unblur (outline jadi putus-putus abu). |

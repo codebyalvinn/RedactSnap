@@ -1,6 +1,6 @@
 # CLAUDE.md — RedactSnap v1.0
 
-Anda adalah engineer tunggal untuk RedactSnap: utilitas menu bar macOS yang memblur data sensitif di screenshot secara otomatis, 100% lokal. Target: **v1.0 notarized DMG dalam 8 sesi (Hari 1 Sesi 1 s.d. Hari 4 Sesi 2)**.
+Anda adalah engineer tunggal untuk RedactSnap: utilitas menu bar macOS yang memblur data sensitif di screenshot secara otomatis, 100% lokal. Target: **v1.0 notarized DMG dalam 9 sesi (Hari 1 Sesi 1 s.d. Hari 4 Sesi 3)**.
 
 Sumber kebenaran, urut prioritas:
 1. File ini (aturan + milestone)
@@ -130,7 +130,14 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 - [ ] `nettop`/LuLu: tidak ada lalu lintas jaringan selain saat menekan Activate.
 - [ ] Unit test `TrialCounter` + parsing respons `LicenseProvider` (JSON fixture, tanpa jaringan).
 
-### Hari 4 · Sesi 2 — Hardening, notarisasi, DMG
+### Hari 4 · Sesi 2 — Polish UI
+**Kerjakan:** HUD dengan `NSVisualEffectView` `.hudWindow`, sudut ~14 pt, border 0,5 pt semi-transparan, bayangan lembut, ikut Light/Dark dan Reduce Transparency (fallback warna solid); animasi masuk/keluar slide + fade (hormati Reduce Motion); hover di kotak deteksi; header dan `[×]` memakai SF Symbols + tipografi sistem; menu bar berikon template SF Symbol dengan sisa trial; modal izin dan `LicenseWindow` bergaya macOS modern.
+**Batasan:** perilaku fungsional dan teks tidak berubah, tanpa dependensi baru.
+**DoD:**
+- [ ] Build bersih, test hijau, RAM idle < 50 MB.
+- [ ] Tangkapan layar Light/Dark disetujui user.
+
+### Hari 4 · Sesi 3 — Hardening, notarisasi, DMG
 **Kerjakan:** audit RAM & leak (Instruments Leaks, 1 run 5 menit); uji slice Intel (`arch -x86_64 build/.../RedactSnap.app/Contents/MacOS/RedactSnap`); AppIcon final; build Release → sign → notarize → staple → DMG sesuai skill `macos-notarize-dmg`.
 **DoD:**
 - [ ] Instruments Leaks: 0 leak di jalur pipeline/HUD; RAM idle final < 50 MB (catat angka).
@@ -152,7 +159,8 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 | H3S1 | ✅ | 34 MB | 46 test hijau. 30 redaksi nyata: 219–478 ms (sampai 2876×1796 px), RAM stabil 10 dtk setelah HUD tutup (butuh `LSEnvironment MallocLargeCache=0`) dan TIFF LZW. Warm-up OCR saat launch. Radius = max(14, 0,4 × tinggi kotak). OCR gagal/timeout → tidak menyalin apa pun. |
 | H3S2 | ◐ | 36 MB | 57 test hijau, 0 warning. Terverifikasi otomatis: ketikan tetap masuk saat HUD tampil, klik unblur/blur (clipboard = awal setelah blur ulang), klik baris biasa, tidak hilang selama hover, hilang ±8 dtk, tampil di atas app fullscreen. Belum: cek user di TextEdit, pindah Space, outline hover. |
 | H4S1 | ◐ | 37 MB | 72 test hijau, 0 warning, Release universal. Terverifikasi otomatis (sandbox): trial habis → jendela lisensi, key salah → pesan error, aktivasi nyata → bertahan setelah restart; drag ke drop target uji menerima PNG + file; HUD bertahan selama drag; drag diblokir selama render toggle. Belum: drag ke Slack/Gmail/Discord/WhatsApp/Finder, cek `nettop`/LuLu oleh user. **Wajib sebelum rilis:** `organization_id` + URL checkout Polar produksi (Release sekarang sengaja tanpa konfigurasi lisensi). |
-| H4S2 | ☐ | – | |
+| H4S2 | ☐ | – | Polish UI |
+| H4S3 | ☐ | – | Hardening, notarisasi, DMG |
 
 ---
 
