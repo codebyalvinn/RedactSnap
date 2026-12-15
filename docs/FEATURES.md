@@ -1,6 +1,6 @@
 # RedactSnap v1.0 — Laporan Fitur
 
-> Status per 2026-12-15 (commit `a8f6873`). Sumber scope: `CLAUDE.md` dan `docs/BLUEPRINT.md`. Laporan ini menjelaskan **apa** yang ada, **di mana** kodenya, dan **bagaimana** sistemnya bekerja.
+> Status per 2026-12-15 (commit `d64f39f`, H4S3a menunggu persetujuan user). Sumber scope: `CLAUDE.md` dan `docs/BLUEPRINT.md`. Laporan ini menjelaskan **apa** yang ada, **di mana** kodenya, dan **bagaimana** sistemnya bekerja.
 > Legenda status: ✅ selesai dan terverifikasi · ◐ selesai, menunggu uji/persetujuan user · ☐ belum.
 
 ## Ringkasan
@@ -14,8 +14,8 @@ RedactSnap adalah utilitas menu bar macOS (tanpa ikon Dock, tanpa jendela utama)
 | Dependensi pihak ketiga | Nol |
 | Entitlements | Tidak ada (tanpa sandbox, tanpa `network.client`) |
 | Bundle ID | `com.redactsnap.app` |
-| Anggaran RAM idle | < 50 MB (terakhir 45 MB pada build Release-uji, setelah 12 redaksi + 10× buka/tutup shelf) |
-| Tes otomatis | 122 test, 0 gagal |
+| Anggaran RAM idle | < 50 MB (45 MB pada build Release-uji sebelum revisi UI terakhir, setelah 12 redaksi + 10× buka/tutup shelf; **perlu diukur ulang**) |
+| Tes otomatis | 127 test, 0 gagal |
 | Proyek | XcodeGen (`project.yml`); `.xcodeproj` tidak pernah diedit manual |
 
 ## Peta status
@@ -41,9 +41,9 @@ RedactSnap adalah utilitas menu bar macOS (tanpa ikon Dock, tanpa jendela utama)
 
 ## 1. Hotkey global & ikon menu bar
 
-**Perilaku.** `⌘⇧X` bekerja dari aplikasi mana pun, tanpa izin Accessibility. Ikon `eye.slash.fill` (template, ikut mode terang/gelap) ada di menu bar. Bila hotkey gagal didaftarkan, baris "⌘⇧X unavailable" muncul di panel. Titik kuning kecil di ikon menandai izin Screen Recording belum diberikan.
+**Perilaku.** `⌘⇧X` bekerja dari aplikasi mana pun, tanpa izin Accessibility. Ikon `eye.slash.fill` (template, ikut mode terang/gelap) ada di menu bar. Bila hotkey gagal didaftarkan, baris "⌘⇧X unavailable" muncul di flyout. Titik kuning kecil di ikon menandai izin Screen Recording belum diberikan.
 
-**Sistem.** Carbon `RegisterEventHotKey` (nol dependensi). Titik izin adalah subview di tombol status item, bukan digambar ke ikon, agar ikon tetap template. `⌘⇧X` baru saat HUD lama masih tampil akan menutup HUD lama.
+**Sistem.** Carbon `RegisterEventHotKey` (nol dependensi). Ada dua instance `HotKeyManager` (`⌘⇧X` id 1, `⌥⌘X` id 2) yang berbagi satu event handler tipe; handler memilah lewat `EventHotKeyID`. **Riwayat bug:** saat digeneralisasi (H4S3a), dua argumen closure handler tertukar sehingga `⌘⇧X` membuat app crash (`EXC_BAD_ACCESS`); diperbaiki di `d64f39f`. Jalur event hotkey sungguhan tidak tercakup test otomatis (menekan hotkey juga memicu app terpasang), jadi diverifikasi manual oleh user. Titik izin adalah subview di tombol status item, bukan digambar ke ikon, agar ikon tetap template. `⌘⇧X` baru saat HUD lama masih tampil akan menutup HUD lama.
 
 **Penempatan.**
 | File | Peran |
@@ -248,9 +248,11 @@ Instance uji dipicu lewat menu/Accessibility, **bukan** `⌘⇧X`, agar tidak me
 
 ## 16. Pengujian & kualitas
 
-- **122 test otomatis** (tanpa jaringan nyata kecuali satu test offline ke `127.0.0.1:1`): pola sensitif (≥ 5 positif + ≥ 3 negatif per kategori), koordinat, blur, pasteboard, geometri capture/seleksi/HUD/Genie, model HUD, drag-out, trial, parsing respons Polar, model lisensi, model izin, Snap Clipboard.
+- **127 test otomatis** (tanpa jaringan nyata kecuali satu test offline ke `127.0.0.1:1`): pola sensitif (≥ 5 positif + ≥ 3 negatif per kategori), koordinat, blur, pasteboard, geometri capture/seleksi/HUD/Genie, kurva distorsi shelf (`ShelfCurve`), navigasi shelf, logika flyout, penempatan panel, payload riwayat v1/v2, model HUD, drag-out, trial, parsing respons Polar, model lisensi, model izin, Snap Clipboard.
 - **Terverifikasi otomatis di app nyata:** ketikan tetap masuk saat HUD tampil; toggle dan restore clipboard identik; drag berhasil/gagal/`Esc`; 12 dari 12 drop diterima; auto-dismiss ±8,7 dtk; aktivasi Polar sandbox; panel menu bar (buka, hapus, undo/redo, salin ulang, retensi, hover/kunci Guide, tutup saat klik di luar/`Esc`).
-- **RAM idle** (`footprint`, setelah ≥ 10 redaksi): 40 MB sebelum panel baru; **48 MB** setelah panel baru + 16 redaksi (Debug; margin tipis, belum diukur di Release).
+- **Terverifikasi otomatis (H4S3a, instance uji):** scroll roda mouse → horizontal, ← → ↩ ⌫ ⌘Z ⇧⌘Z, flyout `↓`, drop berhasil/gagal (shelf kembali, clipboard utuh), Recall HUD lewat menu, toast sekali.
+- **Revisi UI setelah uji user (2026-12-15):** Genie drag dan gagal-drop memakai ikon menu bar sebagai tujuan/asal; fade tepi diganti distorsi kartu melengkung + kabur progresif; bingkai pilihan kaca semi-transparan. Hanya diverifikasi lewat tangkapan layar statis dan build; gerak animasinya belum dilihat.
+- **RAM idle** (`footprint`, setelah ≥ 10 redaksi): 40 MB (H4S2) → 48 MB Debug (panel vertikal) → **46 MB Debug / 45 MB Release-uji** (H4S3a + `MemoryRelief`, sebelum revisi UI terakhir). Release-uji = build Release dengan flag DEBUG + Apple Development agar bisa memakai `RS_DEFAULTS_SUITE`; build Release final tidak boleh dijalankan untuk uji ini karena memakai data trial/riwayat user.
 
 ## 17. Hal yang belum dikerjakan / diverifikasi
 
@@ -258,10 +260,11 @@ Instance uji dipicu lewat menu/Accessibility, **bukan** `⌘⇧X`, agar tidak me
 |---|---|
 | H3S2 (cek user) | Mengetik di TextEdit saat HUD tampil, pindah Space |
 | H4S1 (cek user) | Drag ke Slack/Gmail/Discord/WhatsApp/Finder; `nettop`/LuLu |
-| Persetujuan visual H4S2 | Termasuk panel baru, Snap Clipboard, Guide |
+| Persetujuan visual H4S2/H4S3a | Shelf, flyout, kartu melengkung, bingkai kaca, Genie ke ikon, Recall HUD |
+| Ukur ulang RAM | Setelah revisi UI kartu melengkung (blur ganda per kartu bisa menambah memori) |
 | Lisensi produksi | Org ID Polar + URL checkout produksi |
 | Open at Login | Hanya diuji unit (versi tiruan); belum dicoba di sistem nyata karena mengubah Login Items user. Cek manual: nyalakan di flyout, lihat System Settings › Login Items |
-| Uji tertunda | Multi-monitor, layar non-Retina, VM macOS 13 (fallback `SCStream`), Reduce Motion secara visual, HUD gagal OCR, drag ke app pihak ketiga, pengaturan "On quit" saat quit sungguhan, panel di layar kedua |
+| Uji tertunda | Gerak animasi Genie (ke/dari ikon), kekuatan distorsi saat scroll, Multi-monitor, layar non-Retina, VM macOS 13 (fallback `SCStream`), Reduce Motion secara visual, HUD gagal OCR, drag ke app pihak ketiga, pengaturan "On quit" saat quit sungguhan, panel di layar kedua |
 | **H4S3b** | Audit RAM/leak (Instruments 5 menit), uji slice Intel (Rosetta), AppIcon final, sign → notarize → staple → DMG, `BACKLOG.md`, tag `v1.0.0`. Butuh: nama sertifikat Developer ID, profil keychain notarytool, dan nilai Polar produksi |
 
 ## 18. Struktur direktori
