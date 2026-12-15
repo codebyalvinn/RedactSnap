@@ -77,7 +77,7 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 **Kerjakan:** folder sesuai skill xcodegen + `UI/Permission/`; `App/RedactSnapApp.swift` (`@main` + `NSApplicationDelegateAdaptor`), `App/AppDelegate.swift`, `App/AppState.swift`; `UI/MenuBar/StatusItemController.swift` (menu BLUEPRINT §3, item trial = placeholder); `App/HotKeyManager.swift` (Carbon, `⌘⇧X` → callback); `Resources/Assets.xcassets` + AppIcon placeholder; `Tests/SmokeTests.swift`.
 **DoD:**
 - [x] `xcodegen generate` + build Debug sukses, 0 warning.
-- [x] App jalan tanpa ikon Dock; ikon `eye.slash.fill` muncul di menu bar.
+- [x] App jalan tanpa ikon Dock; ikon merek `MenuBarIcon` (sebelumnya `eye.slash.fill`) muncul di menu bar.
 - [x] `⌘⇧X` dari Safari/Terminal/Finder memicu log `hotkey fired`; gagal registrasi → item menu "⌘⇧X unavailable".
 - [x] `lipo -archs` pada binary Release berisi `x86_64 arm64` (`xcodebuild -scheme RedactSnap -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build`).
 - [x] RAM idle baseline tercatat (harapan < 30 MB).

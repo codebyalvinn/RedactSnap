@@ -68,7 +68,7 @@ Muncul hanya bila `CGPreflightScreenCaptureAccess() == false` saat `⌘⇧X` dit
 
 ```
 ┌───────────────────────────────────────────────┐
-│            [ikon eye.slash.fill 40pt]         │
+│            [ikon app 40pt]         │
 │  RedactSnap needs Screen Recording access     │
 │                                               │
 │  To blur secrets, RedactSnap must see the     │
@@ -93,7 +93,7 @@ Perilaku:
 Semua teks UI, termasuk `NSScreenCaptureUsageDescription`, berbahasa Inggris (pasar global; diputuskan 14 Des 2026).
 
 ## 3. Menu bar (satu-satunya UI permanen)
-Ikon: SF Symbol `eye.slash.fill` (template). **Amandemen 2026-12-15:** klik ikon membuka **Snap Shelf** (jendela kaca horizontal berisi kartu riwayat yang di-scroll ke samping) dengan tombol `menu ›` yang membuka flyout berisi: Redact Area `⌘⇧X` · Open Recall HUD `⌥⌘X` · Trial/Buy atau Enter License Key… · Auto-delete · Open at Login · Guide · About · Quit `⌘Q`. Spesifikasi lengkap: `docs/SHELF-SPEC.md`. (Sebelum H4S3a selesai, build masih memakai panel vertikal.)
+Ikon: aset merek `MenuBarIcon` (PDF vektor, template; sebelumnya SF Symbol `eye.slash.fill`). **Amandemen 2026-12-15:** klik ikon membuka **Snap Shelf** (jendela kaca horizontal berisi kartu riwayat yang di-scroll ke samping) dengan tombol `menu ›` yang membuka flyout berisi: Redact Area `⌘⇧X` · Open Recall HUD `⌥⌘X` · Trial/Buy atau Enter License Key… · Auto-delete · Open at Login · Guide · About · Quit `⌘Q`. Spesifikasi lengkap: `docs/SHELF-SPEC.md`. (Sebelum H4S3a selesai, build masih memakai panel vertikal.)
 
 **Riwayat terenkripsi** (disetujui user 2026-12-15, kini bagian v1.0):
 - Setiap hasil redaksi disimpan; toggle di HUD memperbarui entri yang sama, jadi isinya selalu = clipboard.

@@ -25,8 +25,11 @@ final class StatusItemController: NSObject {
                            isRecallAvailable: isRecallAvailable, loginItem: loginItem)
         super.init()
 
-        let image = NSImage(systemSymbolName: "eye.slash.fill", accessibilityDescription: "RedactSnap")
+        // Ikon merek (PDF vektor, template): otomatis hitam/putih mengikuti mode dan highlight.
+        let image = NSImage(named: "MenuBarIcon")
         image?.isTemplate = true
+        image?.size = NSSize(width: 18, height: 18)
+        image?.accessibilityDescription = "RedactSnap"
         statusItem.button?.image = image
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePanel)

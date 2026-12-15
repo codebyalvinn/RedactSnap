@@ -41,7 +41,7 @@ RedactSnap adalah utilitas menu bar macOS (tanpa ikon Dock, tanpa jendela utama)
 
 ## 1. Hotkey global & ikon menu bar
 
-**Perilaku.** `⌘⇧X` bekerja dari aplikasi mana pun, tanpa izin Accessibility. Ikon `eye.slash.fill` (template, ikut mode terang/gelap) ada di menu bar. Bila hotkey gagal didaftarkan, baris "⌘⇧X unavailable" muncul di flyout. Titik kuning kecil di ikon menandai izin Screen Recording belum diberikan.
+**Perilaku.** `⌘⇧X` bekerja dari aplikasi mana pun, tanpa izin Accessibility. Ikon merek `MenuBarIcon` (PDF vektor, template; sebelumnya `eye.slash.fill`, ikut mode terang/gelap) ada di menu bar. Bila hotkey gagal didaftarkan, baris "⌘⇧X unavailable" muncul di flyout. Titik kuning kecil di ikon menandai izin Screen Recording belum diberikan.
 
 **Sistem.** Carbon `RegisterEventHotKey` (nol dependensi). Ada dua instance `HotKeyManager` (`⌘⇧X` id 1, `⌥⌘X` id 2) yang berbagi satu event handler tipe; handler memilah lewat `EventHotKeyID`. **Riwayat bug:** saat digeneralisasi (H4S3a), dua argumen closure handler tertukar sehingga `⌘⇧X` membuat app crash (`EXC_BAD_ACCESS`); diperbaiki di `d64f39f`. Jalur event hotkey sungguhan tidak tercakup test otomatis (menekan hotkey juga memicu app terpasang), jadi diverifikasi manual oleh user. Titik izin adalah subview di tombol status item, bukan digambar ke ikon, agar ikon tetap template. `⌘⇧X` baru saat HUD lama masih tampil akan menutup HUD lama.
 

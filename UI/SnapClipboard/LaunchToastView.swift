@@ -10,7 +10,7 @@ struct LaunchToastView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "eye.slash.fill").foregroundColor(Brand.blue).font(.system(size: 15))
+                Image("MenuBarIcon").renderingMode(.template).resizable().frame(width: 18, height: 18).foregroundColor(Brand.blue)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("RedactSnap lives here.").font(.system(size: 13, weight: .semibold))
