@@ -14,8 +14,8 @@ RedactSnap adalah utilitas menu bar macOS (tanpa ikon Dock, tanpa jendela utama)
 | Dependensi pihak ketiga | Nol |
 | Entitlements | Tidak ada (tanpa sandbox, tanpa `network.client`) |
 | Bundle ID | `com.redactsnap.app` |
-| Anggaran RAM idle | < 50 MB (terakhir 48 MB, Debug, setelah 16 redaksi) |
-| Tes otomatis | 96 test, 0 gagal |
+| Anggaran RAM idle | < 50 MB (terakhir 45 MB pada build Release-uji, setelah 12 redaksi + 10× buka/tutup shelf) |
+| Tes otomatis | 122 test, 0 gagal |
 | Proyek | XcodeGen (`project.yml`); `.xcodeproj` tidak pernah diedit manual |
 
 ## Peta status
@@ -31,11 +31,11 @@ RedactSnap adalah utilitas menu bar macOS (tanpa ikon Dock, tanpa jendela utama)
 | 7. Quick-HUD interaktif | ◐ (cek user: mengetik di TextEdit, pindah Space) |
 | 8. Drag-out | ◐ (cek user: Slack/Gmail/Discord/WhatsApp/Finder) |
 | 9. Trial & lisensi (Polar) | ◐ (produksi butuh org ID + checkout URL) |
-| 10. Panel menu bar kaca | ◐ |
-| 11. Snap Clipboard | ◐ |
-| 12. Guide pintasan | ◐ |
+| 10. Snap Shelf + flyout + Genie drag | ◐ |
+| 11. Riwayat terenkripsi (format v2) | ◐ |
+| 12. Recall HUD, Guide, Open at Login, toast | ◐ |
 | 13. Animasi & aksesibilitas | ◐ |
-| 14. Hardening, notarisasi, DMG (H4S3) | ☐ |
+| 14. Hardening, notarisasi, DMG (H4S3b) | ☐ |
 
 ---
 
@@ -151,97 +151,63 @@ RedactSnap adalah utilitas menu bar macOS (tanpa ikon Dock, tanpa jendela utama)
 
 ---
 
-## 10. Panel menu bar (kaca)
+## 10. Snap Shelf (klik ikon menu bar)
 
-**Perilaku.** Klik ikon menu bar membuka panel kaca selebar 320 pt tepat di bawah ikon (rata kanan, selalu di dalam layar), menggantikan NSMenu biasa. Isi dari atas: Snap Clipboard, garis pemisah, lalu baris menu:
+*Menggantikan panel vertikal sebelumnya (H4S2). Spesifikasi: `docs/SHELF-SPEC.md` §1.*
 
-| Baris | Fungsi |
-|---|---|
-| Redact Area `⌘⇧X` | Memulai seleksi |
-| Grant Screen Recording… | Hanya tampil bila izin belum ada |
-| Trial: N of 20 left / Licensed ✓ | Status (tidak bisa diklik) |
-| Enter License Key… | Hanya tampil bila belum berlisensi |
-| Guide `>` | Membuka jendela panduan (bagian 12) |
-| About RedactSnap | Panel About standar |
-| Quit `⌘Q` | Keluar |
+**Perilaku.** Klik ikon membuka **Snap Shelf**: jendela kaca horizontal 540 pt, tengah di bawah ikon (dijepit ke layar), berisi kartu snap 226×150 pt yang di-scroll ke samping. Header kiri "N snaps · auto-delete 1 h" (berganti "Snap deleted · Undo ⌘Z" selama 5 dtk setelah menghapus), kanan tombol `menu ›`.
+- **Kartu:** thumbnail `aspectFill`, ring biru bila terpilih, naik 2 pt saat hover dengan tombol Copy dan Delete. **Label wajib** (kapsul semi-opaque di dalam gambar): titik status (merah = ada redaksi, abu = bersih, hijau = baru disalin) + "N redacted" / "Clean" + "· App · usia"; entri lama menampilkan "Unknown". Klik kartu = salin ulang (PNG + TIFF) dan label menjadi "Copied ✓" 1,4 dtk.
+- **Scroll:** trackpad bawaan; **roda mouse vertikal diterjemahkan ke horizontal** (monitor `scrollWheel` selama shelf terbuka). Fade blur 110 pt di tepi yang masih punya isi (`NSVisualEffectView` `.withinWindow` + mask gradien; Reduce Transparency → gradien solid). Kartu ke-3 terlihat memudar di tepi.
+- **Keyboard:** `← →` pilih kartu (auto-scroll), `↩` salin, `⌫` hapus, `⌘Z`/`⇧⌘Z` undo/redo, `↑ ↓` membuka dan menavigasi flyout, `↩` menjalankan, `Esc` menutup, `⌘Q` keluar.
+- **Kosong:** "No recent snaps. Press ⌘⇧X to redact an area." atau "Snap history is off."
+- **Tutup:** klik di luar, `Esc`, klik ikon lagi, pindah Space, aksi apa pun, atau memulai seleksi baru. Semua isi (thumbnail) dilepas dan `malloc_zone_pressure_relief` dipanggil 1 dtk kemudian (`MemoryRelief`).
 
-Panel menutup dengan: klik di luar, `Esc`, klik ikon lagi, pindah Space, atau memilih aksi apa pun. Setiap aksi menutup panel lebih dulu agar tidak tertangkap atau menutupi jendela baru. Animasi: fade + slide 8 pt (0,16 dtk) saat buka, fade 0,12 dtk saat tutup; tinggi panel menyesuaikan saat daftar berubah.
+**Flyout `menu ›`.** Jendela kaca 248 pt di kanan shelf (pindah ke kiri bila tidak muat). Hover 0,12 dtk membuka; keluar dari tombol **dan** flyout menutup setelah 0,25 dtk; klik mengunci, klik lagi melepas (`FlyoutLogic`, murni dan teruji). Isi: Redact Area `⌘⇧X` · Open Recall HUD `⌥⌘X` · Trial: N of 20 left + **Buy** (hanya trial dan bila URL checkout ada) · Enter License Key… (hanya belum berlisensi) · Auto-delete (pilihan) · **Open at Login** (switch) · Clear History… · Guide `›` · About (menampilkan status lisensi di credits) · Quit `⌘Q`.
 
-**Sistem.** `MenuPanel` adalah `NSPanel` `.nonactivatingPanel` level `.popUpMenu` yang bisa menjadi key window (untuk `⌘Z`/`Esc`) tanpa mengaktifkan app. `MenuPanelController` membuat panel saat dibuka dan **melepas seluruh isinya saat ditutup** (thumbnail tidak tertinggal di RAM); memasang monitor klik global/lokal dan observer pergantian Space. Bila ikon tersembunyi (mis. di balik notch), posisi jatuh ke pojok kanan atas layar utama. Gaya visual: `VisualEffectView` material popover + putih lembut + semburat biru muda; Reduce Transparency → solid.
+**Drag dari kartu + Genie.** Kartu meredup 40% saat didrag (PNG + URL file sementara). Begitu kursor keluar dari shelf, kartu di-Genie ke kursor, shelf dan flyout memudar agar tidak menutupi target, dan auto-close dikunci. Drop berhasil → shelf tetap tertutup. Drop gagal atau `Esc` → **Genie terbalik**: gambar mengalir dari titik lepas ke **ikon menu bar**, ikon berdenyut sekali (1 → 1,15 → 1), shelf muncul lagi dengan kartu yang sama terpilih; clipboard tidak berubah. Reduce Motion: tanpa Genie dan denyut, hanya fade.
 
-**Penempatan.** `UI/SnapClipboard/`: `MenuPanel`, `MenuPanelController`, `MenuPanelView`, `MenuPanelBackground`, `MenuRow`, `MenuModel`; pemilik ikon di `UI/MenuBar/StatusItemController.swift`.
-
-**Catatan.** Konsekuensi meninggalkan NSMenu: tidak ada navigasi panah atas/bawah di menu.
-
----
-
-## 11. Snap Clipboard
-
-*Fitur tambahan yang disetujui user (2026-12-15); pengecualian dari larangan "riwayat" di BLUEPRINT §6.*
-
-**Perilaku.**
-- Setiap hasil redaksi masuk daftar (terbaru di atas) berisi thumbnail 64×44, "N redacted" atau "No sensitive data", dan usia ("Just now", "12 min ago"). Maks 30 gambar; daftar menampilkan 4 baris lalu bisa di-scroll.
-- **Klik baris** = salin ulang gambar ke clipboard (PNG + TIFF), baris berkedip hijau "Copied to clipboard".
-- **Hover baris** = muncul ikon salin dan tombol hapus.
-- **Toggle di HUD** memperbarui entri yang sama (gambar dan jumlah redaksi), jadi isi riwayat = isi clipboard.
-- **Header:** lencana jumlah, tombol Undo, Redo, dan Hapus Semua (satu langkah undo).
-- **Undo/Redo hapus:** `⌘Z` dan `⇧⌘Z` saat panel terbuka; sampai 10 langkah.
-- **Auto-delete** (menu di bawah daftar): *Don't keep*, *5 min*, *15 min*, *30 min*, **1 hour (default)**, *On quit*. Pilihan tersimpan di UserDefaults (`snapRetention`). Memilih waktu lebih pendek langsung membuang yang sudah lewat; *Don't keep* menghapus semuanya dan berhenti menyimpan.
-- Keadaan kosong menjelaskan cara kerjanya (atau bahwa fitur sedang mati).
-
-**Sistem penyimpanan.**
-| Hal | Detail |
-|---|---|
-| Lokasi | `~/Library/Caches/com.redactsnap.app/SnapClipboard/` (izin folder 0700, file 0600) |
-| Format file | `<uuid>.<epoch>.<jumlah>.snap` — metadata di nama file, isi = PNG terenkripsi |
-| Enkripsi | AES-256-GCM (CryptoKit bawaan Apple), format nonce + ciphertext + tag; ubahan satu byte menggagalkan dekripsi |
-| Kunci | 256-bit acak di Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`), khusus Mac ini |
-| Gagal-aman | Kunci tidak tersedia → tidak menyimpan apa pun. Entri yang tak bisa dibuka dibuang |
-| RAM | Hanya metadata; thumbnail dibuat di background (ImageIO) saat panel dibuka dan dilepas saat ditutup |
-| Jaringan / log | Tidak ada jaringan; isi gambar tidak pernah di-log |
-
-**Sistem penghapusan.**
-1. *Hapus* menandai entri sebagai "sampah" (hilang dari daftar, file masih ada, bisa di-undo).
-2. Entri jadi terhapus **sungguhan** bila: jatuh dari tumpukan undo (> 10 langkah), kedaluwarsa, melebihi batas 30 gambar, app quit, atau mode *Don't keep*/*On quit*.
-3. Kedaluwarsa diperiksa tiap 30 dtk (timer), saat panel dibuka, saat launch, dan saat pengaturan berubah. Saat launch, riwayat yang masih berlaku dimuat ulang dari disk. Mode *On quit* membersihkan semuanya saat launch dan quit.
-4. Penghapusan baru membersihkan tumpukan redo.
+**Sistem.** `ShelfController` mengelola tiga `MenuPanel` (shelf, flyout, Guide), monitor klik/scroll/Space, dan drag; `ShelfModel` menyimpan pilihan, status salin, dan logika hapus/undo. Letak ditentukan `PanelPlacement` (murni, teruji termasuk layar origin negatif). `HotKeyManager` kini mendukung beberapa hotkey (`identifier` membedakannya).
 
 **Penempatan.**
 | File | Peran |
 |---|---|
-| `Core/History/SnapHistory.swift` | Logika inti: tambah, update, hapus, undo/redo, kedaluwarsa, salin, thumbnail |
-| `Core/History/SnapStore.swift` | Protokol `SnapStoring`, `DiskSnapStore` (terenkripsi), `InMemorySnapStore` (Debug: test/pratinjau) |
-| `Core/History/SnapCipher.swift` | Seal/open AES-GCM |
-| `Core/History/SnapKeyProvider.swift` | Keychain + penyedia kunci tetap untuk test |
-| `Core/History/SnapEntry.swift` | Model + format nama file |
-| `Core/History/SnapRetention.swift` | Enum pilihan hapus otomatis |
-| `UI/SnapClipboard/SnapClipboardView.swift`, `SnapRowView.swift` | Tampilan daftar, header, menu retensi |
-| `Core/Redaction/PasteboardWriter.swift` | `payload(fromPNG:)` untuk salin ulang |
-| `Tests/SnapHistoryTests.swift` | 17 test: kedaluwarsa, retensi, undo/redo, batas, enkripsi, gagal-aman |
+| `UI/SnapClipboard/ShelfController.swift` | Siklus hidup shelf/flyout/Guide, keyboard, monitor, drag + Genie |
+| `UI/SnapClipboard/ShelfView.swift`, `ShelfCardView.swift`, `FlyoutView.swift`, `GuideView.swift` | Tampilan |
+| `UI/SnapClipboard/ShelfModel.swift`, `FlyoutLogic.swift`, `PanelPlacement.swift` | Keadaan dan logika murni |
+| `UI/SnapClipboard/MenuPanel.swift`, `MenuPanelBackground.swift`, `MenuRow.swift` | Panel non-aktivasi, kaca, baris menu |
+| `Core/History/ShelfNavigation.swift` | Navigasi kartu dan konversi roda mouse |
+| `UI/HUD/GenieGeometry.swift` | Tujuan Genie berupa titik: kursor atau ikon menu bar (`destination`, `dropRect`) |
+| `UI/MenuBar/StatusItemController.swift` | Ikon, titik izin, denyut, About |
 
-Folder riwayat di build Debug dengan `RS_DEFAULTS_SUITE` diberi akhiran agar instance uji tidak menyentuh data asli.
+## 11. Riwayat terenkripsi (Snap Clipboard)
 
----
+*Disetujui user 2026-12-15 (pengecualian dari larangan riwayat); isi data tetap, format diperbarui ke v2 di H4S3a.*
 
-## 12. Guide pintasan
+**Perilaku.** Setiap hasil redaksi disimpan; toggle di HUD memperbarui entri yang sama (isi riwayat = isi clipboard). **Auto-delete** (di flyout): *Don't keep*, 5 / 15 / 30 menit, **1 jam (default)**, *On quit*; tersimpan di UserDefaults (`snapRetention`). Maks 30 gambar. **Undo/Redo hapus** sampai 10 langkah; "Clear History…" satu langkah undo.
 
-**Perilaku.** Baris **Guide** (di bawah License) berakhiran `>` sebagai penanda adanya turunan. Hover (±0,12 dtk) atau klik membuka jendela kaca kecil di samping panel (di kanan baris; pindah ke kiri bila tidak muat di layar), sejajar dengan baris Guide. Hover menutup sendiri ±0,25 dtk setelah kursor meninggalkan baris dan jendela panduan. **Klik mengunci** jendela tetap terbuka; klik lagi menutupnya. Isi:
-
-| Tombol | Fungsi |
+**Penyimpanan.**
+| Hal | Detail |
 |---|---|
-| `⌘ ⇧ X` | Pilih area dan blur data sensitif |
-| `Esc` | Batalkan seleksi (klik kanan juga bisa) |
-| `Click` | Kotak di pratinjau: blur/unblur |
-| `Drag` | Pratinjau ke aplikasi mana pun |
-| `⌘ V` | Tempel gambar hasil redaksi |
-| `⌘ Z` | Undo hapus di Snap Clipboard |
-| `⇧ ⌘ Z` | Redo |
+| Lokasi | `~/Library/Caches/com.redactsnap.app/SnapClipboard/` (folder 0700, file 0600) |
+| Nama file | `<uuid>.<epoch>.<jumlah>.snap` (tanpa nama app) |
+| Isi (terenkripsi AES-256-GCM, CryptoKit) | **v2:** `[0x02][panjang nama 2 byte][nama app UTF-8][PNG]`; **v1:** PNG polos tetap terbaca (nama app "Unknown") |
+| Nama app sumber | `frontmostApplication` saat hotkey ditekan (sebelum overlay); hanya di dalam payload terenkripsi, tidak di nama file, tidak di log |
+| Kunci | 256-bit acak di Keychain (`AfterFirstUnlockThisDeviceOnly`); tanpa kunci = tidak menyimpan apa pun |
+| RAM | Hanya metadata; thumbnail (452 px, ImageIO) dibuat lazy untuk kartu terlihat dan dilepas saat shelf ditutup |
 
-**Sistem.** Jendela kedua berupa `MenuPanel` terpisah. `MenuPanelController` mengelola status hover baris, hover jendela, dan kunci, dengan debounce agar tidak berkedip. Posisi vertikal dihitung dari frame baris Guide (dilaporkan SwiftUI lewat preference key) lalu dijepit ke area layar yang terlihat.
+**Penghapusan.** *Hapus* menandai sebagai "sampah" (bisa di-undo). Terhapus sungguhan bila jatuh dari tumpukan undo, kedaluwarsa, melebihi 30 gambar, app quit, atau mode *Don't keep*/*On quit*. Pembersih jalan tiap 30 dtk, saat shelf dibuka, saat launch/quit, dan saat pengaturan berubah.
 
-**Penempatan.** `UI/SnapClipboard/GuideView.swift` (isi + keycap), `MenuPanelController.swift` (logika hover/kunci/posisi), `MenuPanelView.swift` (baris Guide).
+**Penempatan.** `Core/History/`: `SnapHistory` (logika), `SnapStore` (`DiskSnapStore`, `InMemorySnapStore` Debug), `SnapCipher`, `SnapKeyProvider`, `SnapEntry`, `SnapPayload` (format v1/v2), `SnapCard`, `SnapRetention`. Tes: `Tests/SnapHistoryTests.swift`, `Tests/ShelfTests.swift`.
 
----
+## 12. Recall HUD, Guide, Open at Login, toast
+
+**Recall HUD (`⌥⌘X`).** Hotkey Carbon kedua (gagal registrasi → flyout menampilkan "unavailable"). Membuka Quick-HUD mode riwayat di pojok kanan bawah dengan entri terbaru: header "N redacted" + "App · W×H · usia" + "1 / 5" + `[×]`; tombol bulat `‹ ›` dan `← →`; **Copy ↩** dan **Delete ⌫**; drag-out sama dengan HUD biasa (Genie ke kursor, gagal → HUD kembali). **Tanpa kotak toggle** (gambar asli tanpa sensor tidak pernah disimpan). Auto-dismiss 8 dtk (jeda saat hover/drag), `Esc` atau klik luar menutup, `⌥⌘X` lagi = tutup. Riwayat kosong → "No recent snaps · ⌘⇧X to redact" selama 2 dtk. Berkas: `UI/Recall/` (`RecallController`, `RecallModel`, `RecallView`).
+
+**Guide.** Baris Guide di flyout (berakhiran `›`) membuka jendela kaca daftar pintasan di samping flyout, dengan logika hover/kunci yang sama (`FlyoutLogic`). Isi mencakup `⌘⇧X`, `⌥⌘X`, `← →`, `Esc`, klik kotak, drag, `⌘V`, `⌘Z`, `⇧⌘Z`.
+
+**Open at Login.** Switch di flyout memakai `SMAppService.mainApp` (`App/LoginItem.swift`), **default off**. Status dibaca ulang setiap flyout dibuka (user bisa mengubahnya di System Settings › Login Items); bila sistem menolak, switch kembali ke keadaan sebenarnya dan muncul pesan "Couldn't change Login Items".
+
+**Toast launch pertama.** Sekali per instalasi (penanda `hasShownLaunchToast` di defaults): panel kecil di bawah ikon selama 6 dtk, "RedactSnap lives here. Press ⌘⇧X to redact an area." + tombol Open at Login. Bukan onboarding multi-halaman (`UI/SnapClipboard/LaunchToast*`).
 
 ## 13. Desain, animasi & aksesibilitas
 
@@ -261,7 +227,7 @@ Semua hook berikut tidak aktif di Release.
 
 | Variabel lingkungan | Fungsi |
 |---|---|
-| `RS_PREVIEW` | `permission`, `permission-waiting`, `permission-restart`, `license`, `license-error`, `license-activated`, `menu-trial` (membuka panel dengan gambar contoh sintetis; `RS_PREVIEW_EMPTY`, `RS_PREVIEW_GUIDE` untuk varian) |
+| `RS_PREVIEW` | `permission`, `permission-waiting`, `permission-restart`, `license`, `license-error`, `license-activated`, `menu-trial`, `shelf`, `shelf-empty`, `shelf-menu`, `recall` (gambar contoh sintetis) |
 | `RS_APPEARANCE` | `light` / `dark` |
 | `RS_SLOW_MOTION` | Perlambat animasi N× |
 | `RS_REDUCE_MOTION`, `RS_REDUCE_TRANSPARENCY` | Paksa mode aksesibilitas |
@@ -282,7 +248,7 @@ Instance uji dipicu lewat menu/Accessibility, **bukan** `⌘⇧X`, agar tidak me
 
 ## 16. Pengujian & kualitas
 
-- **96 test otomatis** (tanpa jaringan nyata kecuali satu test offline ke `127.0.0.1:1`): pola sensitif (≥ 5 positif + ≥ 3 negatif per kategori), koordinat, blur, pasteboard, geometri capture/seleksi/HUD/Genie, model HUD, drag-out, trial, parsing respons Polar, model lisensi, model izin, Snap Clipboard.
+- **122 test otomatis** (tanpa jaringan nyata kecuali satu test offline ke `127.0.0.1:1`): pola sensitif (≥ 5 positif + ≥ 3 negatif per kategori), koordinat, blur, pasteboard, geometri capture/seleksi/HUD/Genie, model HUD, drag-out, trial, parsing respons Polar, model lisensi, model izin, Snap Clipboard.
 - **Terverifikasi otomatis di app nyata:** ketikan tetap masuk saat HUD tampil; toggle dan restore clipboard identik; drag berhasil/gagal/`Esc`; 12 dari 12 drop diterima; auto-dismiss ±8,7 dtk; aktivasi Polar sandbox; panel menu bar (buka, hapus, undo/redo, salin ulang, retensi, hover/kunci Guide, tutup saat klik di luar/`Esc`).
 - **RAM idle** (`footprint`, setelah ≥ 10 redaksi): 40 MB sebelum panel baru; **48 MB** setelah panel baru + 16 redaksi (Debug; margin tipis, belum diukur di Release).
 
@@ -294,8 +260,9 @@ Instance uji dipicu lewat menu/Accessibility, **bukan** `⌘⇧X`, agar tidak me
 | H4S1 (cek user) | Drag ke Slack/Gmail/Discord/WhatsApp/Finder; `nettop`/LuLu |
 | Persetujuan visual H4S2 | Termasuk panel baru, Snap Clipboard, Guide |
 | Lisensi produksi | Org ID Polar + URL checkout produksi |
+| Open at Login | Hanya diuji unit (versi tiruan); belum dicoba di sistem nyata karena mengubah Login Items user. Cek manual: nyalakan di flyout, lihat System Settings › Login Items |
 | Uji tertunda | Multi-monitor, layar non-Retina, VM macOS 13 (fallback `SCStream`), Reduce Motion secara visual, HUD gagal OCR, drag ke app pihak ketiga, pengaturan "On quit" saat quit sungguhan, panel di layar kedua |
-| **H4S3** | Audit RAM/leak (Instruments 5 menit), uji slice Intel (Rosetta), AppIcon final, sign → notarize → staple → DMG, `BACKLOG.md`, tag `v1.0.0`. Butuh: nama sertifikat Developer ID, profil keychain notarytool, dan nilai Polar produksi |
+| **H4S3b** | Audit RAM/leak (Instruments 5 menit), uji slice Intel (Rosetta), AppIcon final, sign → notarize → staple → DMG, `BACKLOG.md`, tag `v1.0.0`. Butuh: nama sertifikat Developer ID, profil keychain notarytool, dan nilai Polar produksi |
 
 ## 18. Struktur direktori
 
@@ -303,10 +270,11 @@ Instance uji dipicu lewat menu/Accessibility, **bukan** `⌘⇧X`, agar tidak me
 App/                 Entry point, AppDelegate, hotkey, state, defaults, preview Debug
 Core/Capture/        Izin, seleksi area, ScreenCaptureKit
 Core/Redaction/      OCR, pola sensitif, blur, pipeline, pasteboard
-Core/History/        Snap Clipboard: riwayat, penyimpanan terenkripsi, kunci Keychain
+Core/History/        Riwayat terenkripsi, penyimpanan terenkripsi, kunci Keychain
 Licensing/           Trial, lisensi Polar, jendela lisensi (satu-satunya kode jaringan)
 UI/MenuBar/          Status item
-UI/SnapClipboard/    Panel menu bar kaca, daftar riwayat, Guide
+UI/SnapClipboard/    Snap Shelf, flyout, Guide, toast
+UI/Recall/           Recall HUD (⌥⌘X)
 UI/HUD/              Quick-HUD, drag-out, animasi terbang & Genie
 UI/Permission/       Modal izin Screen Recording
 UI/Shared/           Palet, motion, komponen kaca bersama
