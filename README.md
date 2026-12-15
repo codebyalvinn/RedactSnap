@@ -4,7 +4,7 @@
 Tekan `⌘⇧X`, pilih area, dan RedactSnap otomatis memblur email, API key, nomor telepon, nomor kartu, dan alamat IP, lalu langsung menyalinnya ke clipboard. Semua diproses 100% di Mac Anda.
 
 - Native macOS 13 Ventura+ · Universal Binary (Apple Silicon & Intel)
-- Menu bar only (tanpa ikon Dock) · notarized oleh Apple
+- Menu bar only (tanpa ikon Dock) · **v1.0 belum dinotarisasi** (lihat "Instal" di bawah)
 - Sekali beli $12–15, tanpa langganan, tanpa akun
 
 ---
@@ -107,7 +107,10 @@ footprint -p RedactSnap | grep -i "phys_footprint"
 ```
 Ukur 10 dtk setelah HUD tertutup, setelah ≥ 10 kali redaksi berturut-turut.
 
-### 5. Rilis (notarized DMG)
+### Instal (DMG tanpa notarisasi)
+v1.0.0 dirilis tanpa notarisasi Apple (membutuhkan Apple Developer Program berbayar, belum tersedia). Buka `RedactSnap-1.0.0.dmg`, seret RedactSnap ke Applications. Saat pertama dibuka macOS menolak dengan "unidentified developer": buka **System Settings › Privacy & Security › Open Anyway** (atau klik kanan app › Open), lalu berikan izin Screen Recording. Perilaku app tidak berbeda; hanya Gatekeeper yang meminta konfirmasi sekali.
+
+### 5. Rilis (notarized DMG, bila sudah punya Developer ID)
 Ikuti `.claude/skills/macos-notarize-dmg/SKILL.md`. Ringkasnya: archive Release → export Developer ID → `xcrun notarytool submit --wait` → `xcrun stapler staple` → DMG → notarize + staple DMG.
 
 ### Troubleshooting izin
