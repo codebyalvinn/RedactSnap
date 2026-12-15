@@ -1,4 +1,5 @@
 import Darwin
+import Foundation
 
 /// Mengembalikan halaman malloc yang sudah bebas ke sistem setelah jendela berisi gambar ditutup,
 /// supaya RAM idle tidak menyimpan sisa fragmentasi (anggaran < 50 MB, CLAUDE.md §1.3).
