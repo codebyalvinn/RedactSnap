@@ -2,7 +2,8 @@ import CoreGraphics
 import Foundation
 @preconcurrency import Vision
 
-/// OCR on-device. Teks hasil OCR tidak pernah keluar dari tipe ini: hanya kotak dan kategori.
+/// OCR on-device. Untuk redaksi, teks hasil OCR tidak keluar dari tipe ini (hanya kotak dan kategori).
+/// `recognizeWords` khusus fitur salin teks di editor: kata tetap di memori editor, tidak pernah di-log.
 enum TextRecognizer {
     static func recognize(in image: CGImage, timeout: TimeInterval = 3) async throws -> [DetectedRegion] {
         let request = VNRecognizeTextRequest()
@@ -31,6 +32,55 @@ enum TextRecognizer {
                 }
             }
         }
+    }
+
+    /// Kata per kata dengan kotaknya, untuk salin teks. Konfigurasi Vision sama dengan `recognize`.
+    static func recognizeWords(in image: CGImage, timeout: TimeInterval = 3) async throws -> [OCRWord] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["en-US"]
+
+        return try await withCheckedThrowingContinuation { continuation in
+            let once = SingleResume(continuation)
+            DispatchQueue.global(qos: .userInitiated).async {
+                autoreleasepool {
+                    do {
+                        try VNImageRequestHandler(cgImage: image).perform([request])
+                        once.resume(with: .success(words(from: request.results ?? [], width: image.width, height: image.height)))
+                    } catch {
+                        once.resume(with: .failure(error))
+                    }
+                }
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak request] in
+                if once.resume(with: .failure(TextRecognizerError.timedOut)) { request?.cancel() }
+            }
+        }
+    }
+
+    private static func words(from observations: [VNRecognizedTextObservation], width: Int, height: Int) -> [OCRWord] {
+        var result: [OCRWord] = []
+        for (line, observation) in observations.enumerated() {
+            guard let candidate = observation.topCandidates(1).first else { continue }
+            let text = candidate.string
+            var index = text.startIndex
+            while index < text.endIndex {
+                // Lewati spasi, lalu ambil satu kata utuh.
+                while index < text.endIndex, text[index].isWhitespace { index = text.index(after: index) }
+                guard index < text.endIndex else { break }
+                var end = index
+                while end < text.endIndex, !text[end].isWhitespace { end = text.index(after: end) }
+                let range = index..<end
+                if let box = try? candidate.boundingBox(for: range)?.boundingBox {
+                    result.append(OCRWord(text: String(text[range]),
+                                          rect: CoordinateMapper.pixelRect(for: box, imageWidth: width, imageHeight: height),
+                                          line: line))
+                }
+                index = end
+            }
+        }
+        return result
     }
 
     /// Temuan sensitif (kotak per token), ditambah kotak baris biasa yang bisa diklik.

@@ -105,6 +105,7 @@ final class ShelfModel: ObservableObject {
 
     func copy(_ id: UUID) {
         guard history.copy(id) else { return }
+        Haptics.tick()
         selectedID = id
         copiedID = id
         copyTask?.cancel()

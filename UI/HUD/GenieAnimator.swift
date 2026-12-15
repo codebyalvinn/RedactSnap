@@ -8,7 +8,9 @@ final class GenieAnimator {
     private var window: TransientOverlayWindow?
 
     /// `reversed`: keluar lagi dari titik itu (drop gagal).
-    func run(_ snapshot: CGImage, source: CGRect, target: CGPoint, reversed: Bool,
+    /// `keepsOverlay`: potret tetap di layar setelah selesai (untuk dipudarkan lewat `fadeOut`), supaya
+    /// pergantian ke jendela asli tidak terlihat sebagai dua lapis yang bertabrakan.
+    func run(_ snapshot: CGImage, source: CGRect, target: CGPoint, reversed: Bool, keepsOverlay: Bool = false,
              completion: @escaping () -> Void) {
         cancel()
         let bounds = source.union(CGRect(origin: target, size: .zero)).insetBy(dx: -10, dy: -10)
@@ -21,7 +23,7 @@ final class GenieAnimator {
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self, weak window] in
             completion()
-            guard let window, self?.window === window else { return }
+            guard !keepsOverlay, let window, self?.window === window else { return }
             self?.cancel()
         }
         for index in 0..<count {
@@ -64,6 +66,22 @@ final class GenieAnimator {
         window.orderFrontRegardless()
         self.window = window
         CATransaction.commit()
+    }
+
+    /// Memudarkan potret yang ditahan (`keepsOverlay`), lalu melepasnya.
+    func fadeOut(duration: TimeInterval) {
+        guard let window else { return }
+        guard duration > 0 else { return cancel() }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = duration
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            window.animator().alphaValue = 0
+        } completionHandler: { [weak self, weak window] in
+            MainActor.assumeIsolated {
+                guard let window, self?.window === window else { return }
+                self?.cancel()
+            }
+        }
     }
 
     func cancel() {

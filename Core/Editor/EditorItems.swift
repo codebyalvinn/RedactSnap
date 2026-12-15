@@ -1,0 +1,128 @@
+import CoreGraphics
+import Foundation
+
+/// Operasi murni pada item di `EditorState`: hit test, pindah, ubah ukuran, hapus, warna, gaya.
+extension EditorState {
+    /// Item paling atas di bawah `point` (piksel sumber). Urutan tumpukan: anotasi di atas goresan
+    /// privasi di atas kotak sensor; di dalam kelompok, yang terakhir ditambah paling atas.
+    func hitItem(at point: CGPoint, tolerance: CGFloat) -> EditorItemID? {
+        for annotation in annotations.reversed() {
+            if case .pen(let points, let width) = annotation.kind,
+               StrokePath.distance(from: point, to: points) <= max(width / 2, tolerance) { return .annotation(annotation.id) }
+            if case .marker(let points, let width) = annotation.kind,
+               StrokePath.distance(from: point, to: points) <= max(width / 2, tolerance) { return .annotation(annotation.id) }
+        }
+        for stroke in privacyStrokes.reversed()
+        where StrokePath.distance(from: point, to: stroke.points) <= max(stroke.width / 2, tolerance) {
+            return .privacy(stroke.id)
+        }
+        for redaction in redactions.reversed() where redaction.rect.insetBy(dx: -tolerance, dy: -tolerance).contains(point) {
+            return .redaction(redaction.id)
+        }
+        return nil
+    }
+
+    func bounds(of item: EditorItemID) -> CGRect? {
+        switch item {
+        case .redaction(let id): return redactions.first { $0.id == id }?.rect
+        case .privacy(let id): return privacyStrokes.first { $0.id == id }?.bounds
+        case .annotation(let id):
+            guard let annotation = annotations.first(where: { $0.id == id }) else { return nil }
+            switch annotation.kind {
+            case .pen(let points, let width), .marker(let points, let width):
+                return StrokePath.bounds(points).insetBy(dx: -width / 2, dy: -width / 2)
+            default: return nil
+            }
+        }
+    }
+
+    /// Menggeser item; hasilnya dijepit agar tetap di dalam gambar.
+    func moving(_ item: EditorItemID, by delta: CGSize) -> EditorState {
+        guard let box = bounds(of: item) else { return self }
+        let imageBounds = CGRect(origin: .zero, size: imageSize)
+        let moved = EditorGeometry.move(box, by: delta, within: imageBounds)
+        let applied = CGSize(width: moved.minX - box.minX, height: moved.minY - box.minY)
+        var next = self
+        switch item {
+        case .redaction(let id):
+            if let i = next.redactions.firstIndex(where: { $0.id == id }) {
+                next.redactions[i].rect = next.redactions[i].rect.offsetBy(dx: applied.width, dy: applied.height)
+            }
+        case .privacy(let id):
+            if let i = next.privacyStrokes.firstIndex(where: { $0.id == id }) {
+                next.privacyStrokes[i].points = StrokePath.translated(next.privacyStrokes[i].points, by: applied)
+            }
+        case .annotation(let id):
+            if let i = next.annotations.firstIndex(where: { $0.id == id }) {
+                switch next.annotations[i].kind {
+                case .pen(let points, let width): next.annotations[i].kind = .pen(points: StrokePath.translated(points, by: applied), width: width)
+                case .marker(let points, let width): next.annotations[i].kind = .marker(points: StrokePath.translated(points, by: applied), width: width)
+                default: break
+                }
+            }
+        }
+        return next
+    }
+
+    func resizingRedaction(_ id: UUID, handle: CropHandle, to point: CGPoint, lockAspect: Bool = false) -> EditorState {
+        guard let i = redactions.firstIndex(where: { $0.id == id }) else { return self }
+        var next = self
+        next.redactions[i].rect = EditorGeometry.resize(redactions[i].rect, handle: handle, to: point,
+                                                        bounds: CGRect(origin: .zero, size: imageSize),
+                                                        minSide: EditorLimits.minRedactionSide, lockAspect: lockAspect)
+        return next
+    }
+
+    func removing(_ item: EditorItemID) -> EditorState {
+        var next = self
+        switch item {
+        case .redaction(let id): next.redactions.removeAll { $0.id == id }
+        case .privacy(let id): next.privacyStrokes.removeAll { $0.id == id }
+        case .annotation(let id): next.annotations.removeAll { $0.id == id }
+        }
+        return next
+    }
+
+    func recoloring(_ item: EditorItemID, to colorIndex: Int) -> EditorState {
+        guard case .annotation(let id) = item, let i = annotations.firstIndex(where: { $0.id == id }) else { return self }
+        var next = self
+        next.annotations[i].colorIndex = colorIndex
+        return next
+    }
+
+    func restyling(_ item: EditorItemID, to style: RedactionStyle) -> EditorState {
+        guard case .redaction(let id) = item, let i = redactions.firstIndex(where: { $0.id == id }) else { return self }
+        var next = self
+        next.redactions[i].style = style
+        return next
+    }
+
+    /// Menambah kotak sensor; `nil` bila terlalu kecil atau batas item tercapai.
+    func addingRedaction(_ rect: CGRect, style: RedactionStyle) -> (state: EditorState, item: EditorItemID)? {
+        let clamped = rect.standardized.intersection(CGRect(origin: .zero, size: imageSize))
+        guard itemCount < EditorLimits.maxItems, !clamped.isNull,
+              clamped.width >= EditorLimits.minRedactionSide, clamped.height >= EditorLimits.minRedactionSide else { return nil }
+        let redaction = ManualRedaction(id: UUID(), rect: clamped, style: style)
+        var next = self
+        next.redactions.append(redaction)
+        return (next, .redaction(redaction.id))
+    }
+
+    func addingPrivacyStroke(_ points: [CGPoint], width: CGFloat) -> (state: EditorState, item: EditorItemID)? {
+        guard itemCount < EditorLimits.maxItems, !points.isEmpty else { return nil }
+        let stroke = PrivacyStroke(id: UUID(), points: points, width: width)
+        var next = self
+        next.privacyStrokes.append(stroke)
+        return (next, .privacy(stroke.id))
+    }
+
+    func addingAnnotation(_ kind: AnnotationKind, colorIndex: Int) -> (state: EditorState, item: EditorItemID)? {
+        guard itemCount < EditorLimits.maxItems else { return nil }
+        let annotation = Annotation(id: UUID(), kind: kind, colorIndex: colorIndex)
+        var next = self
+        next.annotations.append(annotation)
+        return (next, .annotation(annotation.id))
+    }
+
+    var isAtItemLimit: Bool { itemCount >= EditorLimits.maxItems }
+}

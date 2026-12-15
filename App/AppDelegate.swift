@@ -179,6 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
             licenseGate.recordSuccessfulRedaction()
+            SnapSound.play()
             let milliseconds = Int(Date().timeIntervalSince(started) * 1000)
             logger.notice("redaction done: \(String(describing: result.outcome), privacy: .public), \(result.image.width, privacy: .public)x\(result.image.height, privacy: .public) px, \(milliseconds, privacy: .public) ms")
             let model = HUDModel(result: result, write: { PasteboardWriter.write($0) })

@@ -76,6 +76,7 @@ struct ShelfView: View {
                 .coordinateSpace(name: "shelfViewport")
                 .animation(Motion.spring, value: history.entries)
                 .onChange(of: model.selectedID) { id in
+                    if id != nil { Haptics.select() }
                     guard let id else { return }
                     withAnimation(Motion.fade) { proxy.scrollTo(id, anchor: .center) }
                 }

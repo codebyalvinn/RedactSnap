@@ -62,6 +62,7 @@ final class ShelfController: NSObject {
 
     func show() {
         guard shelf == nil else { return }
+        Haptics.tick()
         // Penutupan sebelumnya yang masih berjalan dituntaskan dulu.
         genie.cancel()
         runCloseFinish()
@@ -105,18 +106,32 @@ final class ShelfController: NSObject {
         let delay: TimeInterval = model.history.entries.isEmpty ? 0.02 : 0.12
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak panel] in
             guard let self, let panel, self.shelf === panel else { return }
-            let reveal: () -> Void = { [weak self, weak panel] in
-                guard let self, let panel, self.shelf === panel else { return }
-                panel.ignoresMouseEvents = false
-                panel.alphaValue = 1
-                panel.invalidateShadow()
-            }
             guard let snapshot = panel.snapshot(ofScreenRect: frame, cornerRadius: MenuPanelBackground.cornerRadius) else {
-                return reveal()
+                return self.reveal(panel, crossfade: false)
             }
             self.genie.run(snapshot, source: frame, target: GenieGeometry.destination(statusItemFrame: self.anchor()),
-                           reversed: true, completion: reveal)
+                           reversed: true, keepsOverlay: true) { [weak self, weak panel] in
+                guard let self, let panel else { return }
+                self.reveal(panel, crossfade: true)
+            }
         }
+    }
+
+    /// Jendela asli muncul cepat di bawah potret Genie, lalu potretnya dipudarkan pelan: tanpa lompatan
+    /// dan tanpa dua lapis yang bertabrakan di akhir animasi.
+    private func reveal(_ panel: MenuPanel, crossfade: Bool) {
+        guard shelf === panel else { return genie.cancel() }
+        panel.ignoresMouseEvents = false
+        guard crossfade else {
+            panel.alphaValue = 1
+            panel.invalidateShadow()
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Motion.duration(0.06)
+            panel.animator().alphaValue = 1
+        } completionHandler: { panel.invalidateShadow() }
+        genie.fadeOut(duration: Motion.duration(0.24))
     }
 
     private var closeFinish: (() -> Void)?
@@ -453,14 +468,13 @@ final class ShelfController: NSObject {
         let restore: () -> Void = { [weak self] in
             guard let self, let shelf = self.shelf else { return }
             self.isCollapsed = false
-            shelf.ignoresMouseEvents = false
-            shelf.alphaValue = 1
             if let id { self.model.selectedID = id }
+            self.reveal(shelf, crossfade: true)
         }
         if let dragSnapshot, !Motion.isReduced, let shelf {
             onReturnedToIcon?()
             genie.run(dragSnapshot, source: shelf.frame, target: GenieGeometry.destination(statusItemFrame: anchor()),
-                      reversed: true, completion: restore)
+                      reversed: true, keepsOverlay: true, completion: restore)
         } else {
             restore()
         }
