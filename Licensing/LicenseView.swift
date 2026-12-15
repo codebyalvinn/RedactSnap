@@ -6,48 +6,55 @@ struct LicenseView: View {
     let onDone: () -> Void
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: model.isActivated ? "checkmark.seal.fill" : "eye.slash.fill")
-                .font(.system(size: 40))
-                .foregroundColor(model.isActivated ? .green : .primary)
+        VStack(spacing: Layout.sectionSpacing) {
             if model.isActivated {
                 activated
             } else {
                 form
             }
         }
-        .padding(24)
-        .frame(width: 400)
+        .padding([.horizontal, .bottom], Layout.windowPadding)
+        .padding(.top, Layout.itemSpacing)
+        .frame(width: 420)
     }
 
     private var activated: some View {
-        VStack(spacing: 14) {
-            Text("Licensed ✓")
-                .font(.headline)
-            Text("Thank you. RedactSnap is unlocked on this Mac.")
-                .multilineTextAlignment(.center)
+        VStack(spacing: Layout.sectionSpacing) {
+            HeroIcon(systemName: "checkmark.seal.fill", tint: .green)
+            VStack(spacing: Layout.itemSpacing) {
+                Text("Licensed ✓")
+                    .font(.title3.weight(.semibold))
+                Text("Thank you. RedactSnap is unlocked on this Mac.")
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+            }
             Button("Done", action: onDone)
                 .keyboardShortcut(.defaultAction)
+                .controlSize(.large)
         }
     }
 
     private var form: some View {
-        VStack(spacing: 14) {
-            Text("Enter License Key")
-                .font(.headline)
-            Text(model.trialLine)
-                .foregroundColor(.secondary)
-            TextField("License key", text: $model.key)
-                .textFieldStyle(.roundedBorder)
-                .disableAutocorrection(true)
-            if let message = model.errorMessage {
-                Text(message)
-                    .font(.callout)
-                    .foregroundColor(.red)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: Layout.sectionSpacing) {
+            HeroIcon(systemName: "key.fill")
+            VStack(spacing: Layout.itemSpacing) {
+                Text("Enter License Key")
+                    .font(.title3.weight(.semibold))
+                Text(model.trialLine)
+                    .foregroundColor(.secondary)
             }
-            HStack {
+            VStack(alignment: .leading, spacing: Layout.itemSpacing) {
+                TextField("License key", text: $model.key)
+                    .textFieldStyle(.roundedBorder)
+                    .disableAutocorrection(true)
+                if let message = model.errorMessage {
+                    Label(message, systemImage: "exclamationmark.circle.fill")
+                        .font(.callout)
+                        .foregroundColor(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(spacing: Layout.itemSpacing) {
                 if let url = model.checkoutURL {
                     Button("Buy License…") { onBuy(url) }
                 }
@@ -62,11 +69,16 @@ struct LicenseView: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.canActivate)
             }
-            Text("Activating sends your key and this Mac’s name to our payment provider, Polar. Your screenshots never leave this Mac.")
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            .controlSize(.large)
+            Divider()
+            HStack(alignment: .firstTextBaseline, spacing: Layout.itemSpacing) {
+                Image(systemName: "lock.fill")
+                    .accessibilityHidden(true)
+                Text("Activating sends your key and this Mac’s name to our payment provider, Polar. Your screenshots never leave this Mac.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.caption)
+            .foregroundColor(.secondary)
         }
     }
 }

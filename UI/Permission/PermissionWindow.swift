@@ -6,14 +6,15 @@ import SwiftUI
 @MainActor
 final class PermissionWindow: NSObject, NSWindowDelegate {
     private let onClose: () -> Void
-    private let model = PermissionModel(
-        isGranted: { await PermissionGate.checkGrantedNow() },
-        requestAccess: { PermissionGate.requestAccess() }
-    )
+    private let model: PermissionModel
     private var window: NSWindow?
     private var stepSubscription: AnyCancellable?
 
-    init(onClose: @escaping () -> Void) {
+    init(model: PermissionModel? = nil, onClose: @escaping () -> Void) {
+        self.model = model ?? PermissionModel(
+            isGranted: { await PermissionGate.checkGrantedNow() },
+            requestAccess: { PermissionGate.requestAccess() }
+        )
         self.onClose = onClose
         super.init()
     }
@@ -27,9 +28,7 @@ final class PermissionWindow: NSObject, NSWindowDelegate {
             )
             let hosting = NSHostingController(rootView: view)
             let window = NSWindow(contentViewController: hosting)
-            window.styleMask = [.titled, .closable]
-            window.title = "RedactSnap"
-            window.isReleasedWhenClosed = false
+            ModernWindowStyle.apply(to: window)
             window.delegate = self
             // Ukuran SwiftUI harus diterapkan dulu, kalau tidak `center()` meleset.
             window.setContentSize(hosting.view.fittingSize)

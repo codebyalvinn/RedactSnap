@@ -1,0 +1,76 @@
+#if DEBUG
+import AppKit
+
+/// Menampilkan satu jendela dalam keadaan tertentu untuk tangkapan layar. Tidak menyentuh
+/// izin, lisensi, atau jaringan yang sebenarnya. `RS_APPEARANCE=light|dark`, `RS_PREVIEW=…`.
+@MainActor
+enum UIPreview {
+    private static var window: AnyObject?
+
+    private struct RejectingProvider: LicenseProvider {
+        func activate(key: String, label: String) async throws -> LicenseActivation {
+            throw LicenseError.unknownKey
+        }
+    }
+
+    static func showIfRequested() -> Bool {
+        let environment = ProcessInfo.processInfo.environment
+        if let appearance = environment["RS_APPEARANCE"] {
+            NSApp.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+        }
+        guard let name = environment["RS_PREVIEW"] else { return false }
+        if name == "menu-trial" {
+            showTrialMenu()
+        } else if name.hasPrefix("permission") {
+            showPermission(name)
+        } else {
+            showLicense(name)
+        }
+        return true
+    }
+
+    private static func showTrialMenu() {
+        guard let defaults = previewDefaults() else { return }
+        defaults.set(6, forKey: "trialRedactionsUsed")
+        window = StatusItemController(isHotKeyAvailable: true, licenseGate: LicenseGate(defaults: defaults),
+                                      onRedactArea: {}, onGrantPermission: {}, onEnterLicense: {})
+    }
+
+    /// Penyimpanan sekali pakai, terpisah dari trial dan lisensi yang asli.
+    private static func previewDefaults() -> UserDefaults? {
+        let suite = "com.redactsnap.app.preview"
+        let defaults = UserDefaults(suiteName: suite)
+        defaults?.removePersistentDomain(forName: suite)
+        return defaults
+    }
+
+    private static func showPermission(_ name: String) {
+        let granted = name == "permission-restart"
+        let model = PermissionModel(isGranted: { granted }, requestAccess: {}, pollNanoseconds: 50_000_000,
+                                    maxPolls: 100_000)
+        let permission = PermissionWindow(model: model) {}
+        window = permission
+        permission.show()
+        if name != "permission" {
+            model.openSystemSettings()
+        }
+    }
+
+    private static func showLicense(_ name: String) {
+        guard let defaults = previewDefaults() else { return }
+        let gate = LicenseGate(defaults: defaults)
+        if name == "license-activated" {
+            gate.store.save(LicenseActivation(id: "preview"))
+        }
+        let model = LicenseModel(gate: gate, provider: RejectingProvider(),
+                                 checkoutURL: LicenseConfiguration.current?.checkoutURL)
+        let license = LicenseWindow(gate: gate, model: model) {}
+        window = license
+        license.show()
+        if name == "license-error" {
+            model.key = "RSNAP-XXXX-XXXX"
+            Task { await model.activate() }
+        }
+    }
+}
+#endif

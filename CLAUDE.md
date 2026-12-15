@@ -159,7 +159,7 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 | H3S1 | ✅ | 34 MB | 46 test hijau. 30 redaksi nyata: 219–478 ms (sampai 2876×1796 px), RAM stabil 10 dtk setelah HUD tutup (butuh `LSEnvironment MallocLargeCache=0`) dan TIFF LZW. Warm-up OCR saat launch. Radius = max(14, 0,4 × tinggi kotak). OCR gagal/timeout → tidak menyalin apa pun. |
 | H3S2 | ◐ | 36 MB | 57 test hijau, 0 warning. Terverifikasi otomatis: ketikan tetap masuk saat HUD tampil, klik unblur/blur (clipboard = awal setelah blur ulang), klik baris biasa, tidak hilang selama hover, hilang ±8 dtk, tampil di atas app fullscreen. Belum: cek user di TextEdit, pindah Space, outline hover. |
 | H4S1 | ◐ | 37 MB | 72 test hijau, 0 warning, Release universal. Terverifikasi otomatis (sandbox): trial habis → jendela lisensi, key salah → pesan error, aktivasi nyata → bertahan setelah restart; drag ke drop target uji menerima PNG + file; HUD bertahan selama drag; drag diblokir selama render toggle. Belum: drag ke Slack/Gmail/Discord/WhatsApp/Finder, cek `nettop`/LuLu oleh user. **Wajib sebelum rilis:** `organization_id` + URL checkout Polar produksi (Release sekarang sengaja tanpa konfigurasi lisensi). |
-| H4S2 | ☐ | – | Polish UI |
+| H4S2 | ◐ | 37 MB | Polish UI. 72 test hijau, 0 warning, Release universal. Klik/drag/auto-dismiss diuji ulang. Tangkapan layar di `build/screenshots/h4s2/` (pratinjau DEBUG: `RS_PREVIEW`, `RS_APPEARANCE`, `RS_REDUCE_TRANSPARENCY`). Menunggu persetujuan user; belum dilihat: Reduce Motion, menu mode terang, HUD status gagal. |
 | H4S3 | ☐ | – | Hardening, notarisasi, DMG |
 
 ---

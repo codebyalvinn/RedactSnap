@@ -18,6 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var generation = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        // Mode tangkapan layar: hanya menampilkan satu jendela, tanpa hotkey atau menu.
+        if UIPreview.showIfRequested() { return }
+        #endif
         let hotKeyManager = HotKeyManager { [weak self] in
             self?.logger.notice("hotkey fired")
             self?.redactArea()

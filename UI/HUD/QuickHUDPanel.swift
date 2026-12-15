@@ -7,6 +7,13 @@ final class QuickHUDPanel: NSPanel {
     private static let slide: CGFloat = 8
     private static let duration: TimeInterval = 0.18
 
+    /// Reduce Motion: hanya fade, tanpa gerakan.
+    private static var slideOffset: CGFloat {
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            || AccessibilityOverrides.reduceMotion
+        return reduce ? 0 : -slide
+    }
+
     init() {
         super.init(
             contentRect: .zero,
@@ -41,15 +48,19 @@ final class QuickHUDPanel: NSPanel {
 
         guard !isVisible else {
             setFrame(target, display: true)
+            invalidateShadow()
             return
         }
         alphaValue = 0
-        setFrame(target.offsetBy(dx: 0, dy: -Self.slide), display: true)
+        setFrame(target.offsetBy(dx: 0, dy: Self.slideOffset), display: true)
         orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Self.duration
             animator().alphaValue = 1
             animator().setFrame(target, display: true)
+        } completionHandler: { [weak self] in
+            // Bayangan dihitung ulang mengikuti sudut membulat.
+            self?.invalidateShadow()
         }
     }
 
@@ -61,6 +72,7 @@ final class QuickHUDPanel: NSPanel {
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = Self.duration
             animator().alphaValue = 0
+            animator().setFrame(frame.offsetBy(dx: 0, dy: Self.slideOffset), display: true)
         }, completionHandler: { [self] in
             release()
         })

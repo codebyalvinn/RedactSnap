@@ -7,36 +7,50 @@ struct PermissionView: View {
     let onRestart: () -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "eye.slash.fill")
-                .font(.system(size: 40))
-                .accessibilityHidden(true)
+        VStack(spacing: Layout.sectionSpacing) {
+            HeroIcon(systemName: "eye.slash.fill")
 
-            Text("RedactSnap needs Screen Recording access")
-                .font(.headline)
-
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(spacing: Layout.itemSpacing) {
+                Text("RedactSnap needs Screen Recording access")
+                    .font(.title3.weight(.semibold))
                 Text("To blur secrets, RedactSnap must see the area you select. Here's exactly what happens:")
-                bullet("Only the area you drag is captured")
-                bullet("Text recognition runs on this Mac (Apple Vision). Nothing is uploaded, ever.")
-                bullet("No account, no analytics, no tracking")
-                Text("macOS will ask you to restart RedactSnap after you turn it on. That's normal.")
                     .foregroundColor(.secondary)
-                    .padding(.top, 4)
             }
+            .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
+
+            VStack(alignment: .leading, spacing: 12) {
+                bullet("viewfinder", "Only the area you drag is captured")
+                bullet("desktopcomputer", "Text recognition runs on this Mac (Apple Vision). Nothing is uploaded, ever.")
+                bullet("hand.raised.fill", "No account, no analytics, no tracking")
+            }
+            .padding(Layout.sectionSpacing)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.primary.opacity(0.05),
+                        in: RoundedRectangle(cornerRadius: Layout.groupCornerRadius, style: .continuous))
+
+            Text("macOS will ask you to restart RedactSnap after you turn it on. That's normal.")
+                .font(.callout)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
 
             buttons
+                .controlSize(.large)
         }
-        .padding(24)
-        .frame(width: 420)
+        .padding([.horizontal, .bottom], Layout.windowPadding)
+        .padding(.top, Layout.itemSpacing)
+        .frame(width: 440)
     }
 
-    private func bullet(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "checkmark")
+    private func bullet(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol)
+                .foregroundColor(.accentColor)
+                .frame(width: 20)
+                .accessibilityHidden(true)
             Text(text)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -45,13 +59,14 @@ struct PermissionView: View {
         switch model.step {
         case .intro:
             HStack {
+                Spacer()
                 Button("Not Now", action: onNotNow)
                     .keyboardShortcut(.cancelAction)
                 Button("Open System Settings", action: model.openSystemSettings)
                     .keyboardShortcut(.defaultAction)
             }
         case .waiting:
-            HStack(spacing: 8) {
+            HStack(spacing: Layout.itemSpacing) {
                 ProgressView()
                     .controlSize(.small)
                 Text("Waiting for permission…")
@@ -60,8 +75,11 @@ struct PermissionView: View {
                     .keyboardShortcut(.cancelAction)
             }
         case .restart:
-            Button("Restart RedactSnap", action: onRestart)
-                .keyboardShortcut(.defaultAction)
+            HStack {
+                Spacer()
+                Button("Restart RedactSnap", action: onRestart)
+                    .keyboardShortcut(.defaultAction)
+            }
         }
     }
 }

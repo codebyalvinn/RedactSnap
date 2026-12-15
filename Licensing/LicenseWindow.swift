@@ -9,18 +9,17 @@ final class LicenseWindow: NSObject, NSWindowDelegate {
     )
     private let onClose: () -> Void
 
-    init(gate: LicenseGate, onClose: @escaping () -> Void) {
+    init(gate: LicenseGate, model: LicenseModel? = nil, onClose: @escaping () -> Void) {
         self.onClose = onClose
         super.init()
         let view = LicenseView(
-            model: LicenseModel(gate: gate),
+            model: model ?? LicenseModel(gate: gate),
             onBuy: { NSWorkspace.shared.open($0) },
             onDone: { [weak self] in self?.window.close() }
         )
         let hosting = NSHostingView(rootView: view)
-        window.title = "RedactSnap"
+        ModernWindowStyle.apply(to: window)
         window.contentView = hosting
-        window.isReleasedWhenClosed = false
         window.delegate = self
         window.setContentSize(hosting.fittingSize)
         window.center()

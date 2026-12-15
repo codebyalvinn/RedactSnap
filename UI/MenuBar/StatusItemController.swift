@@ -33,7 +33,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         installPermissionDot()
     }
 
-    /// Titik kuning pada ikon + item "Grant Screen Recording…".
     func setNeedsPermission(_ needsPermission: Bool) {
         permissionDot.isHidden = !needsPermission
         grantPermissionItem?.isHidden = !needsPermission
@@ -69,14 +68,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.delegate = self
 
         if !isHotKeyAvailable {
-            menu.addItem(makeDisabledItem("⌘⇧X unavailable"))
+            menu.addItem(makeDisabledItem("⌘⇧X unavailable", symbol: "exclamationmark.triangle"))
         }
 
         let redact = makeItem("Redact Area", action: #selector(redactArea), key: isHotKeyAvailable ? "x" : "")
+        setSymbol("viewfinder", on: redact)
         redact.keyEquivalentModifierMask = [.command, .shift]
         menu.addItem(redact)
 
         let grant = makeItem("Grant Screen Recording…", action: #selector(grantPermission), key: "")
+        setSymbol("lock.shield", on: grant)
         grant.isHidden = true
         menu.addItem(grant)
         grantPermissionItem = grant
@@ -86,18 +87,26 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(status)
         licenseStatusItem = status
         let enter = makeItem("Enter License Key…", action: #selector(enterLicense), key: "")
+        setSymbol("key", on: enter)
         menu.addItem(enter)
         enterLicenseItem = enter
         updateLicenseItems()
         menu.addItem(.separator())
 
-        menu.addItem(makeItem("About RedactSnap", action: #selector(showAbout), key: ""))
-        menu.addItem(makeItem("Quit", action: #selector(quit), key: "q"))
+        let about = makeItem("About RedactSnap", action: #selector(showAbout), key: "")
+        setSymbol("info.circle", on: about)
+        menu.addItem(about)
+        let quit = makeItem("Quit", action: #selector(quit), key: "q")
+        setSymbol("power", on: quit)
+        menu.addItem(quit)
         return menu
     }
 
     private func updateLicenseItems() {
         licenseStatusItem?.title = licenseGate.menuTitle
+        if let licenseStatusItem {
+            setSymbol(licenseGate.isLicensed ? "checkmark.seal" : "hourglass", on: licenseStatusItem)
+        }
         enterLicenseItem?.isHidden = licenseGate.isLicensed
     }
 
@@ -107,8 +116,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         return item
     }
 
-    private func makeDisabledItem(_ title: String) -> NSMenuItem {
+    private func setSymbol(_ name: String, on item: NSMenuItem) {
+        item.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+    }
+
+    private func makeDisabledItem(_ title: String, symbol: String? = nil) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        if let symbol {
+            setSymbol(symbol, on: item)
+        }
         item.isEnabled = false
         return item
     }

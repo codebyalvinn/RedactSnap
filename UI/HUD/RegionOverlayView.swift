@@ -39,10 +39,13 @@ struct RegionOverlayView: View {
 
     @ViewBuilder
     private func outline(_ region: DetectedRegion, isHovered: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 3)
         if region.isRedacted {
-            Rectangle().strokeBorder(Color.red, lineWidth: 1.5)
+            shape.fill(Color.red.opacity(isHovered ? 0.18 : 0))
+                .overlay(shape.strokeBorder(Color.red, lineWidth: isHovered ? 2 : 1.5))
         } else if region.category != nil || isHovered {
-            Rectangle().strokeBorder(Color.gray, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+            shape.fill(Color.accentColor.opacity(isHovered ? 0.16 : 0))
+                .overlay(shape.strokeBorder(Color.gray, style: StrokeStyle(lineWidth: isHovered ? 1.5 : 1, dash: [3, 2])))
         }
     }
 }

@@ -12,7 +12,7 @@ struct HUDContentView: View {
     @State private var hovered: Int?
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Layout.itemSpacing) {
             header
             if let image = model.image {
                 preview(of: image)
@@ -23,41 +23,36 @@ struct HUDContentView: View {
                 }
             }
         }
-        .padding(10)
-        .frame(width: Self.maxPreviewSize.width + 20)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(model.status.isWarning ? Color.orange : Color.primary.opacity(0.15),
-                              lineWidth: model.status.isWarning ? 2 : 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .padding(Layout.hudPadding)
+        .frame(width: Self.maxPreviewSize.width + 2 * Layout.hudPadding)
+        .background(HUDBackground(isWarning: model.status.isWarning))
         .onChange(of: model.copyCount) { _ in flash() }
     }
 
     private var header: some View {
         HStack(spacing: 6) {
-            if model.status == .preparing {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                Circle()
-                    .fill(model.status.isWarning ? Color.orange : Color.green)
-                    .frame(width: 8, height: 8)
-            }
+            statusIcon
+                .frame(width: 16, height: 16)
             Text(model.status.title)
                 .font(.system(size: 12, weight: .semibold))
                 .opacity(isFlashing ? 0.2 : 1)
-            Spacer(minLength: 8)
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .frame(width: 20, height: 20)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close")
+            Spacer(minLength: Layout.itemSpacing)
+            HUDCloseButton(action: onClose)
         }
         .frame(height: 28)
+    }
+
+    @ViewBuilder
+    private var statusIcon: some View {
+        if model.status == .preparing {
+            ProgressView()
+                .controlSize(.small)
+        } else {
+            Image(systemName: model.status.isWarning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                .font(.system(size: 14))
+                .foregroundColor(model.status.isWarning ? .orange : .green)
+                .accessibilityHidden(true)
+        }
     }
 
     private func preview(of image: CGImage) -> some View {
@@ -82,7 +77,10 @@ struct HUDContentView: View {
                 dragContent: { model.dragContent },
                 onDragChanged: onDragChanged
             ))
-            .cornerRadius(4)
+            .clipShape(RoundedRectangle(cornerRadius: Layout.previewCornerRadius))
+            .overlay(RoundedRectangle(cornerRadius: Layout.previewCornerRadius)
+                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
+                .allowsHitTesting(false))
     }
 
     private func flash() {
