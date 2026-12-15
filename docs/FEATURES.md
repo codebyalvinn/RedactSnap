@@ -15,7 +15,7 @@ RedactSnap adalah utilitas menu bar macOS (tanpa ikon Dock, tanpa jendela utama)
 | Entitlements | Tidak ada (tanpa sandbox, tanpa `network.client`) |
 | Bundle ID | `com.redactsnap.app` |
 | Anggaran RAM idle | < 50 MB (45 MB pada build Release-uji sebelum revisi UI terakhir, setelah 12 redaksi + 10× buka/tutup shelf; **perlu diukur ulang**) |
-| Tes otomatis | 127 test, 0 gagal |
+| Tes otomatis | 159 test, 0 gagal |
 | Proyek | XcodeGen (`project.yml`); `.xcodeproj` tidak pernah diedit manual |
 
 ## Peta status
@@ -35,7 +35,7 @@ RedactSnap adalah utilitas menu bar macOS (tanpa ikon Dock, tanpa jendela utama)
 | 11. Riwayat terenkripsi (format v2) | ◐ |
 | 12. Recall HUD, Guide, Open at Login, toast | ◐ |
 | 13. Animasi & aksesibilitas | ◐ |
-| 14. Hardening, notarisasi, DMG (H4S3b) | ☐ |
+| 14. Hardening, notarisasi, DMG (H4S3b) | ◐ |
 
 ---
 
@@ -130,7 +130,7 @@ RedactSnap adalah utilitas menu bar macOS (tanpa ikon Dock, tanpa jendela utama)
 
 ## 8. Drag-out
 
-**Perilaku.** Gambar pratinjau dapat ditarik langsung ke Slack, Chrome (Gmail), Discord, WhatsApp, atau Finder. Saat kursor meninggalkan jendela HUD, HUD menutup sementara dengan efek **Genie** menuju kursor. Drop berhasil → HUD ditutup. Drop gagal atau `Esc` → HUD kembali dan clipboard tidak berubah. Klik biasa (tanpa drag) pada gambar tetap men-toggle kotak. Drag diblokir selama render toggle berlangsung agar gambar lama yang belum disensor tidak terbawa.
+**Perilaku.** Gambar pratinjau dapat ditarik langsung ke Slack, Chrome (Gmail), Discord, WhatsApp, atau Finder. Saat kursor meninggalkan jendela HUD, HUD menutup sementara dengan efek **Genie** menuju **pojok kanan-bawah layar** (tempat HUD berada). Drop berhasil → HUD ditutup. Drop gagal atau `Esc` → HUD kembali dari pojok yang sama dan clipboard tidak berubah. Klik biasa (tanpa drag) pada gambar tetap men-toggle kotak. Drag diblokir selama render toggle berlangsung agar gambar lama yang belum disensor tidak terbawa.
 
 **Sistem.** `DragSourceNSView` mengimplementasikan `NSDraggingSource` (operasi `.copy`) dan menulis **PNG + URL file sementara** ke pasteboard drag. Gambar drag mengecil sampai ≤ 150 pt saat keluar jendela. Genie dibuat dari irisan Core Animation dengan tepi berbagi (API publik saja, 60 irisan). File sementara dibersihkan saat launch dan quit (`DragFileStore`).
 
@@ -176,7 +176,7 @@ RedactSnap adalah utilitas menu bar macOS (tanpa ikon Dock, tanpa jendela utama)
 | `UI/SnapClipboard/ShelfModel.swift`, `FlyoutLogic.swift`, `PanelPlacement.swift` | Keadaan dan logika murni |
 | `UI/SnapClipboard/MenuPanel.swift`, `MenuPanelBackground.swift`, `MenuRow.swift` | Panel non-aktivasi, kaca, baris menu |
 | `Core/History/ShelfNavigation.swift` | Navigasi kartu dan konversi roda mouse |
-| `UI/HUD/GenieGeometry.swift` | Tujuan Genie berupa titik: kursor atau ikon menu bar (`destination`, `dropRect`) |
+| `UI/HUD/GenieGeometry.swift` | Tujuan Genie berupa titik: ikon menu bar (shelf, `destination(statusItemFrame:)`) atau pojok kanan-bawah layar (HUD/Recall, `destination(cornerOf:)`), `dropRect` |
 | `UI/MenuBar/StatusItemController.swift` | Ikon, titik izin, denyut, About |
 
 ## 11. Riwayat terenkripsi (Snap Clipboard)
@@ -201,7 +201,7 @@ RedactSnap adalah utilitas menu bar macOS (tanpa ikon Dock, tanpa jendela utama)
 
 ## 12. Recall HUD, Guide, Open at Login, toast
 
-**Recall HUD (`⌥⌘X`).** Hotkey Carbon kedua (gagal registrasi → flyout menampilkan "unavailable"). Membuka Quick-HUD mode riwayat di pojok kanan bawah dengan entri terbaru: header "N redacted" + "App · W×H · usia" + "1 / 5" + `[×]`; tombol bulat `‹ ›` dan `← →`; **Copy ↩** dan **Delete ⌫**; drag-out sama dengan HUD biasa (Genie ke ikon menu bar, gagal → HUD kembali dari ikon). **Tanpa kotak toggle** (gambar asli tanpa sensor tidak pernah disimpan). Auto-dismiss 8 dtk (jeda saat hover/drag), `Esc` atau klik luar menutup, `⌥⌘X` lagi = tutup. Riwayat kosong → "No recent snaps · ⌘⇧X to redact" selama 2 dtk. Berkas: `UI/Recall/` (`RecallController`, `RecallModel`, `RecallView`).
+**Recall HUD (`⌥⌘X`).** Hotkey Carbon kedua (gagal registrasi → flyout menampilkan "unavailable"). Membuka Quick-HUD mode riwayat di pojok kanan bawah dengan entri terbaru: header "N redacted" + "App · W×H · usia" + "1 / 5" + `[×]`; tombol bulat `‹ ›` dan `← →`; **Copy ↩** dan **Delete ⌫**; drag-out sama dengan HUD biasa (Genie ke pojok kanan-bawah layar, gagal → kembali dari pojok itu). **Tanpa kotak toggle** (gambar asli tanpa sensor tidak pernah disimpan). Auto-dismiss 8 dtk (jeda saat hover/drag), `Esc` atau klik luar menutup, `⌥⌘X` lagi = tutup. Riwayat kosong → "No recent snaps · ⌘⇧X to redact" selama 2 dtk. Berkas: `UI/Recall/` (`RecallController`, `RecallModel`, `RecallView`).
 
 **Guide.** Baris Guide di flyout (berakhiran `›`) membuka jendela kaca daftar pintasan di samping flyout, dengan logika hover/kunci yang sama (`FlyoutLogic`). Isi mencakup `⌘⇧X`, `⌥⌘X`, `← →`, `Esc`, klik kotak, drag, `⌘V`, `⌘Z`, `⇧⌘Z`.
 
@@ -248,10 +248,10 @@ Instance uji dipicu lewat menu/Accessibility, **bukan** `⌘⇧X`, agar tidak me
 
 ## 16. Pengujian & kualitas
 
-- **127 test otomatis** (tanpa jaringan nyata kecuali satu test offline ke `127.0.0.1:1`): pola sensitif (≥ 5 positif + ≥ 3 negatif per kategori), koordinat, blur, pasteboard, geometri capture/seleksi/HUD/Genie, kurva distorsi shelf (`ShelfCurve`), navigasi shelf, logika flyout, penempatan panel, payload riwayat v1/v2, model HUD, drag-out, trial, parsing respons Polar, model lisensi, model izin, Snap Clipboard.
+- **159 test otomatis** (tanpa jaringan nyata kecuali satu test offline ke `127.0.0.1:1`): pola sensitif (≥ 5 positif + ≥ 3 negatif per kategori), koordinat, blur, pasteboard, geometri capture/seleksi/HUD/Genie, kurva distorsi shelf (`ShelfCurve`), navigasi shelf, logika flyout, penempatan panel, payload riwayat v1/v2, model HUD, drag-out, trial, parsing respons Polar, model lisensi, model izin, Snap Clipboard.
 - **Terverifikasi otomatis di app nyata:** ketikan tetap masuk saat HUD tampil; toggle dan restore clipboard identik; drag berhasil/gagal/`Esc`; 12 dari 12 drop diterima; auto-dismiss ±8,7 dtk; aktivasi Polar sandbox; panel menu bar (buka, hapus, undo/redo, salin ulang, retensi, hover/kunci Guide, tutup saat klik di luar/`Esc`).
 - **Terverifikasi otomatis (H4S3a, instance uji):** scroll roda mouse → horizontal, ← → ↩ ⌫ ⌘Z ⇧⌘Z, flyout `↓`, drop berhasil/gagal (shelf kembali, clipboard utuh), Recall HUD lewat menu, toast sekali.
-- **Revisi UI setelah uji user (2026-12-15):** Genie drag dan gagal-drop memakai ikon menu bar sebagai tujuan/asal; fade tepi diganti distorsi kartu melengkung + kabur progresif; bingkai pilihan kaca semi-transparan. Hanya diverifikasi lewat tangkapan layar statis dan build; gerak animasinya belum dilihat.
+- **Revisi UI setelah uji user (2026-12-15):** Genie drag/gagal-drop **dari shelf** memakai ikon menu bar sebagai tujuan/asal, sedangkan **Quick-HUD dan Recall HUD memakai pojok kanan-bawah layar**; shelf juga **membuka dan menutup dengan Genie** dari/ke ikon menu bar (dirender dulu dengan alpha 0 agar thumbnail termuat sebelum dipotret; Reduce Motion: fade); fade tepi diganti distorsi kartu melengkung + kabur progresif; bingkai pilihan kaca semi-transparan. Hanya diverifikasi lewat tangkapan layar statis dan build; gerak animasinya belum dilihat.
 - **RAM idle** (`footprint`, setelah ≥ 10 redaksi): 40 MB (H4S2) → 48 MB Debug (panel vertikal) → **46 MB Debug / 45 MB Release-uji** (H4S3a + `MemoryRelief`, sebelum revisi UI terakhir). Release-uji = build Release dengan flag DEBUG + Apple Development agar bisa memakai `RS_DEFAULTS_SUITE`; build Release final tidak boleh dijalankan untuk uji ini karena memakai data trial/riwayat user.
 
 ## 17. Hal yang belum dikerjakan / diverifikasi
@@ -283,9 +283,40 @@ UI/Recall/           Recall HUD (⌥⌘X)
 UI/HUD/              Quick-HUD, drag-out, animasi terbang & Genie
 UI/Permission/       Modal izin Screen Recording
 UI/Shared/           Palet, motion, komponen kaca bersama
-Resources/           Assets.xcassets (AppIcon placeholder, AccentColor)
-Tests/               96 unit test
+Resources/           Assets.xcassets (AppIcon lines4, MenuBarIcon, AccentColor)
+Tests/               159 unit test
+Core/Editor/         (v1.1) model editor, undo, geometri, render
+UI/Editor/           (v1.1) jendela editor
 docs/                BLUEPRINT.md, FEATURES.md (file ini)
 .claude/skills/      Panduan teknis per area
 project.yml          Spesifikasi XcodeGen
 ```
+
+## 19. Editor (v1.1, H5S1)
+
+*Spesifikasi: `docs/EDITOR-SPEC.md`. H5S1 = fondasi, pintu masuk, crop, undo. Alat sensor manual (H5S2), salin teks (H5S3), dan anotasi (H5S4) belum ada.*
+
+**Pintu masuk.** Ikon `pencil` di samping Copy pada kartu shelf (hover; `E` pada kartu terpilih), di header Quick-HUD (kiri dari `[×]`, nonaktif selama render toggle), dan **Edit E** di Recall HUD. Shelf/Recall ditutup tanpa Genie saat editor dibuka. Gambar di atas 24 MP atau sisi > 8192 px: tombol nonaktif dengan tooltip "Too large to edit (max 24 MP)".
+
+**Dua mode.** `live` (dari Quick-HUD): gambar asli + kotak OCR diserahkan lewat `EditorHandoff` (`HUDModel.handOffToEditor()` mengosongkan gambar/kotak HUD, tidak ada dua pemilik); kotak bisa di-toggle seperti di HUD. `committed` (dari shelf/Recall): hanya PNG tersensor dari riwayat, status bar "Already redacted", tanpa kotak.
+
+**Jendela.** `EditorWindow` (titled, resizable, full-size content, judul transparan), ukuran = gambar aspect-fit di 70% layar kursor (≤ 1:1, min 560×380, maks 1200×800). Toolbar 44 pt (Select `V`, Crop `C`, ↶ ↷, Cancel, Done), kanvas kaca (`GlassBackdrop`), status bar 24 pt. App tetap `.accessory`; editor mengaktifkan app, mencatat app depan sebelumnya, lalu mengaktifkannya lagi saat tutup (bila user belum pindah sendiri). `NSApp.mainMenu` berisi menu Edit minimal hanya selama editor terbuka. Satu editor sekaligus: bersih → diganti, ada perubahan → dibawa ke depan dan toolbar berkedip.
+
+**Crop.** 8 handle, area luar diredupkan 50%, label "W × H px", min 16 px, `⇧` kunci rasio (sudut), seret di dalam = geser, di luar = bingkai baru. `↩`/ganti alat menerapkan (satu langkah undo), `Esc` membatalkan; ⌘Z pertama di alat Crop membatalkan perubahan bingkai yang belum diterapkan. Non-destruktif selama sesi (koordinat piksel sumber).
+
+**Undo/redo.** `EditHistory<EditorState>` snapshot nilai, maks 100 langkah; satu langkah per toggle kotak dan per crop diterapkan.
+
+**Done / Cancel.** Done (`↩`, `⌘↩`) merender resolusi penuh di background (`EditorRenderer`: kotak OCR aktif lewat `BlurRenderer`, lalu crop; gagal render tidak pernah jatuh ke gambar asli) → clipboard (PNG + TIFF, DPI dipertahankan) → `SnapHistory.replace(id:)` menimpa entri yang sama (epoch dan nama app dipertahankan; entri hilang → entri baru) → tutup. `⌘C` menyalin hasil tanpa menutup. Cancel/`⌘W`/tombol merah/`Esc` dengan perubahan → strip "Discard edits?" (Keep Editing / Discard; tanpa NSAlert). Editor tidak mengurangi trial. Log hanya mode/ukuran/jumlah.
+
+**Memori.** Saat tutup: `contentView = nil`, dokumen (gambar sumber, pratinjau, undo) dilepas, `MemoryRelief`. Pratinjau memakai salinan diperkecil (≤ 2400 px) dengan kotak diskalakan.
+
+**Hasil uji H5S1.** 159 test hijau (ditambah `EditHistoryTests`, `EditorGeometryTests`, `EditorLimitsTests`, `EditorRendererTests`, `SnapHistoryReplaceTests`). Terverifikasi otomatis di instance uji dengan pipeline nyata: HUD → Edit (4 kotak OCR tampil, HUD tertutup), Cancel tanpa perubahan menutup dan fokus kembali ke app sebelumnya; shelf → `E` membuka mode committed; Done menimpa entri (jumlah kartu tetap) dan fokus kembali; crop dengan drag + `↩` → 241 × 151, ⌘Z/⇧⌘Z, strip Discard, toggle kotak, Done → clipboard PNG 241×151. RAM (Release-uji, arm64): editor terbuka di tangkapan layar penuh 99 MB (puncak 151 MB, batas 180); idle setelah 10× buka-crop-Done **47 MB**.
+**Belum:** cek visual oleh user, ⌘C/⌘V di text field (baru ada text field di H5S4), tangkapan 5K sungguhan, Space berbeda, layar kedua, jalan OCR-gagal (menunggu sensor manual H5S2).
+
+| File | Peran |
+|---|---|
+| `Core/Editor/EditorState.swift`, `AutoRegionState.swift`, `ManualRedaction.swift`, `RedactionStyle.swift`, `Annotation.swift`, `AnnotationKind.swift`, `EditorSourceMode.swift`, `EditorHandoff.swift` | Model nilai murni |
+| `Core/Editor/EditHistory.swift`, `EditorGeometry.swift`, `CropHandle.swift`, `EditorLimits.swift`, `EditorRenderer.swift` | Undo, geometri, batas, render |
+| `UI/Editor/EditorController.swift`, `EditorWindow.swift`, `EditorDocument.swift`, `EditorTool.swift` | Siklus hidup, jendela, pemilik gambar |
+| `UI/Editor/EditorView.swift`, `EditorToolbar.swift`, `EditorStatusBar.swift`, `EditorConfirmStrip.swift`, `EditorCanvasView.swift` | Tampilan |
+| `UI/HUD/HUDEditButton.swift` | Tombol Edit di header Quick-HUD |

@@ -33,7 +33,8 @@ struct EditorView: View {
     }
 
     private var canvasDescription: String {
-        "Screenshot, \(document.state.activeRedactionCount) areas redacted"
+        let total = document.state.activeRedactionCount + (document.mode == .committed ? document.bakedCount : 0)
+        return "Screenshot, \(total) areas redacted"
     }
 
     private func requestCancel() {
