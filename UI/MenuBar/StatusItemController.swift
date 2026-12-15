@@ -5,6 +5,8 @@ import AppKit
 final class StatusItemController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let permissionDot = NSView()
+    /// Dipasang AppDelegate: tombol Edit pada kartu (atau `E`).
+    var onEdit: (UUID) -> Void = { _ in }
     private let licenseGate: LicenseGate
     private let model: ShelfModel
     private var shelfController: ShelfController?
@@ -53,6 +55,10 @@ final class StatusItemController: NSObject {
             showAbout: closing { [weak self] in self?.showAbout() },
             quit: closing { NSApp.terminate(nil) }
         )
+        model.actions.edit = { [weak self] id in
+            self?.shelfController?.hide(animated: false)
+            self?.onEdit(id)
+        }
         let controller = ShelfController(model: model, anchor: { [weak self] in self?.anchorFrame() ?? .zero },
                                          willShow: { [weak self] in self?.refreshModel() })
         controller.onVisibilityChange = { [weak self] visible in

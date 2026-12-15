@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import ImageIO
 
 /// Menampilkan satu jendela dalam keadaan tertentu untuk tangkapan layar. Tidak menyentuh
 /// izin, lisensi, atau jaringan yang sebenarnya. `RS_APPEARANCE=light|dark`, `RS_PREVIEW=…`.
@@ -7,6 +8,7 @@ import AppKit
 enum UIPreview {
     private static var window: AnyObject?
     private static var recallPreview: RecallController?
+    private static var editorPreview: EditorController?
 
     private final class PreviewLoginItem: LoginItemControlling {
         var isEnabled = false
@@ -25,7 +27,9 @@ enum UIPreview {
             NSApp.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
         }
         guard let name = environment["RS_PREVIEW"] else { return false }
-        if name == "menu-trial" || name.hasPrefix("shelf") || name == "recall" {
+        if name.hasPrefix("editor") {
+            showEditor(name)
+        } else if name == "menu-trial" || name.hasPrefix("shelf") || name == "recall" {
             showTrialMenu()
         } else if name.hasPrefix("permission") {
             showPermission(name)
@@ -56,6 +60,27 @@ enum UIPreview {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             controller.showShelfForPreview()
             if name == "shelf-menu" { controller.openFlyoutForPreview() }
+        }
+    }
+
+    /// `editor-live` (kotak OCR contoh + gambar asli sintetis) dan `editor-committed` (dari riwayat contoh).
+    private static func showEditor(_ name: String) {
+        guard let defaults = previewDefaults() else { return }
+        let history = SnapHistory(store: InMemorySnapStore(), defaults: defaults)
+        history.start()
+        let controller = EditorController(history: history)
+        editorPreview = controller
+        if name == "editor-live" {
+            guard let png = samplePNG(seed: 3), let source = CGImageSourceCreateWithData(png as CFData, nil),
+                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return }
+            let regions = [
+                DetectedRegion(rect: CGRect(x: 24, y: 24, width: 150, height: 12), category: .email, isRedacted: true),
+                DetectedRegion(rect: CGRect(x: 24, y: 80, width: 200, height: 12), category: .apiKey, isRedacted: true),
+                DetectedRegion(rect: CGRect(x: 24, y: 136, width: 120, height: 12), category: nil, isRedacted: false)
+            ]
+            controller.open(live: EditorHandoff(original: image, regions: regions, scale: 2, historyEntryID: nil))
+        } else if let png = samplePNG(seed: 1), let id = history.add(png: png, redactedCount: 2, sourceApp: "Notes") {
+            controller.open(committed: id)
         }
     }
 

@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyManager: HotKeyManager?
     private var recallHotKey: HotKeyManager?
     private var recall: RecallController?
+    private var editor: EditorController?
     private let toast = LaunchToastController()
     /// App yang aktif saat hotkey ditekan (sebelum overlay), untuk label kartu riwayat.
     private var sourceApp: String?
@@ -60,9 +61,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onEnterLicense: { [weak self] in self?.showLicenseWindow() }
         )
         recall = RecallController(history: history)
-        let iconFrame: () -> CGRect? = { [weak self] in self?.statusItemController?.iconFrame }
-        recall?.iconFrame = iconFrame
-        hud.iconFrame = iconFrame
+        let editor = EditorController(history: history)
+        self.editor = editor
+        hud.onEdit = { [weak self] in self?.editFromHUD() }
+        recall?.onEdit = { [weak self] id in self?.editCommitted(id) }
+        statusItemController?.onEdit = { [weak self] id in self?.editCommitted(id) }
         showLaunchToastIfNeeded()
     }
 
@@ -73,6 +76,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, let item = self.statusItemController else { return }
             self.toast.show(model: item.openAtLoginModel, statusItem: item.iconFrame)
         }
+    }
+
+    /// Quick-HUD → editor `live`: kepemilikan gambar asli pindah, lalu HUD tertutup.
+    private func editFromHUD() {
+        guard let editor, editor.acceptsNewDocument(), let handoff = hud.handOffToEditor() else { return }
+        editor.open(live: handoff)
+    }
+
+    /// Shelf/Recall → editor `committed`: hanya hasil tersensor dari riwayat.
+    private func editCommitted(_ id: UUID) {
+        guard let editor, editor.acceptsNewDocument() else { return }
+        statusItemController?.closePanel()
+        recall?.dismiss(animated: false)
+        editor.open(committed: id)
     }
 
     private func toggleRecall() {
@@ -166,6 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             logger.notice("redaction done: \(String(describing: result.outcome), privacy: .public), \(result.image.width, privacy: .public)x\(result.image.height, privacy: .public) px, \(milliseconds, privacy: .public) ms")
             let model = HUDModel(result: result, write: { PasteboardWriter.write($0) })
             let snapID = history.add(png: result.payload.png, redactedCount: result.redactedCount, sourceApp: sourceApp)
+            model.historyEntryID = snapID
             if let snapID {
                 // Toggle di HUD ikut memperbarui gambar di Snap Clipboard.
                 model.onCommit = { [weak history] payload, outcome in

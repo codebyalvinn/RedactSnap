@@ -32,6 +32,7 @@ final class QuickHUDPanel: NSPanel {
     /// Pojok kanan bawah layar yang memuat kursor. Mengembalikan letak pratinjau di layar.
     @discardableResult
     func show(model: HUDModel, animatesSlide: Bool, onClose: @escaping () -> Void,
+              onEdit: @escaping () -> Void = {},
               onHover: @escaping (Bool) -> Void, onDrag: @escaping (DragPhase) -> Void) -> CGRect? {
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
@@ -40,7 +41,7 @@ final class QuickHUDPanel: NSPanel {
         let availableHeight = max(area.height - 120, 100)
 
         let content = HUDContentView(model: model, availableHeight: availableHeight,
-                                     onClose: onClose, onDrag: onDrag)
+                                     onClose: onClose, onEdit: onEdit, onDrag: onDrag)
         let hosting = FirstMouseHostingView(rootView: content)
         hosting.hoverTracker.onChange = onHover
         contentView = hosting

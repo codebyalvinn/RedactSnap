@@ -36,6 +36,7 @@ struct ShelfCardView: View {
                 if isHovered && !isDragging && curve.isInteractive {
                     HStack(spacing: 6) {
                         Spacer()
+                        cardButton("pencil", label: canEdit ? "Edit (E)" : EditorLimits.tooLargeTooltip, enabled: canEdit) { model.edit(entry.id) }
                         cardButton("doc.on.doc", label: "Copy") { model.copy(entry.id) }
                         cardButton("trash", label: "Delete") { withAnimation(Motion.spring) { model.delete(entry.id) } }
                     }
@@ -159,7 +160,10 @@ struct ShelfCardView: View {
         return entry.redactedCount == 0 ? Color.gray : Color(nsColor: .systemRed)
     }
 
-    private func cardButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+    /// Gambar terlalu besar untuk editor: tombol Edit nonaktif dengan tooltip.
+    private var canEdit: Bool { card.map { EditorLimits.canEdit($0.pixelSize) } ?? true }
+
+    private func cardButton(_ symbol: String, label: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .semibold))
@@ -168,6 +172,9 @@ struct ShelfCardView: View {
                 .background(Circle().fill(Color.black.opacity(0.62)))
         }
         .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.45)
+        .help(label)
         .accessibilityLabel(label)
     }
 

@@ -62,6 +62,9 @@ final class ShelfController: NSObject {
 
     func show() {
         guard shelf == nil else { return }
+        // Penutupan sebelumnya yang masih berjalan dituntaskan dulu.
+        genie.cancel()
+        runCloseFinish()
         willShow()
         model.reset()
         model.history.purgeExpired()
@@ -76,14 +79,15 @@ final class ShelfController: NSObject {
         shelf = panel
 
         panel.alphaValue = 0
-        if !Motion.isReduced { panel.setFrame(frame.offsetBy(dx: 0, dy: 8), display: false) }
-        panel.makeKeyAndOrderFront(nil)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Motion.duration(0.16)
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            panel.animator().alphaValue = 1
-            panel.animator().setFrame(frame, display: true)
-        } completionHandler: { panel.invalidateShadow() }
+        if Motion.isReduced {
+            panel.makeKeyAndOrderFront(nil)
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = Motion.duration(0.16)
+                panel.animator().alphaValue = 1
+            } completionHandler: { panel.invalidateShadow() }
+        } else {
+            openWithGenie(panel, frame: frame)
+        }
 
         installMonitors()
         observeScroll(in: hosting)
@@ -93,8 +97,42 @@ final class ShelfController: NSObject {
         onVisibilityChange?(true)
     }
 
+    /// Shelf keluar dari ikon menu bar (Genie terbalik). Jendela dirender dulu dengan alpha 0 supaya
+    /// kartu sempat memuat thumbnail sebelum dipotret.
+    private func openWithGenie(_ panel: MenuPanel, frame: CGRect) {
+        panel.ignoresMouseEvents = true
+        panel.makeKeyAndOrderFront(nil)
+        let delay: TimeInterval = model.history.entries.isEmpty ? 0.02 : 0.12
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak panel] in
+            guard let self, let panel, self.shelf === panel else { return }
+            let reveal: () -> Void = { [weak self, weak panel] in
+                guard let self, let panel, self.shelf === panel else { return }
+                panel.ignoresMouseEvents = false
+                panel.alphaValue = 1
+                panel.invalidateShadow()
+            }
+            guard let snapshot = panel.snapshot(ofScreenRect: frame, cornerRadius: MenuPanelBackground.cornerRadius) else {
+                return reveal()
+            }
+            self.genie.run(snapshot, source: frame, target: GenieGeometry.destination(statusItemFrame: self.anchor()),
+                           reversed: true, completion: reveal)
+        }
+    }
+
+    private var closeFinish: (() -> Void)?
+
+    private func runCloseFinish() {
+        let finish = closeFinish
+        closeFinish = nil
+        finish?()
+    }
+
     func hide(animated: Bool = true) {
         guard let panel = shelf else { return }
+        // Potret sebelum isi dilepas; tidak perlu bila shelf sedang tersembunyi karena drag.
+        let closingSnapshot = animated && !Motion.isReduced && !isCollapsed && panel.alphaValue > 0.99
+            ? panel.snapshot(ofScreenRect: panel.frame, cornerRadius: MenuPanelBackground.cornerRadius) : nil
+        let closingFrame = panel.frame
         shelf = nil
         observers = []
         removeMonitors()
@@ -108,7 +146,7 @@ final class ShelfController: NSObject {
         if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
         scrollObserver = nil
         model.reset()
-        let finish = {
+        let finish: () -> Void = {
             for item in [panel, flyoutPanel, guidePanel].compactMap({ $0 }) {
                 item.orderOut(nil)
                 item.contentView = nil
@@ -117,6 +155,15 @@ final class ShelfController: NSObject {
         }
         onVisibilityChange?(false)
         guard animated else { return finish() }
+        // Shelf mengerut ke ikon menu bar; flyout dan Guide memudar.
+        if let closingSnapshot {
+            closeFinish = finish
+            panel.alphaValue = 0
+            for item in [flyoutPanel, guidePanel].compactMap({ $0 }) { item.alphaValue = 0 }
+            genie.run(closingSnapshot, source: closingFrame, target: GenieGeometry.destination(statusItemFrame: anchor()),
+                      reversed: false) { [weak self] in self?.runCloseFinish() }
+            return
+        }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Motion.duration(0.12)
             for item in [panel, flyoutPanel, guidePanel].compactMap({ $0 }) { item.animator().alphaValue = 0 }
@@ -252,6 +299,9 @@ final class ShelfController: NSObject {
             else if let id = model.selectedID { model.copy(id) }
         case 51, 117:
             if let id = model.selectedID { withAnimation(Motion.spring) { model.delete(id) } }
+        case 14: // E
+            guard model.flyoutSelection == nil, let id = model.selectedID else { return false }
+            model.edit(id)
         default: return false
         }
         return true

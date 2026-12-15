@@ -163,6 +163,12 @@ final class GenieDestinationTests: XCTestCase {
         XCTAssertEqual(point, CGPoint(x: 1212, y: 875))
     }
 
+    func testHUDDestinationIsBottomRightCornerOfVisibleFrame() {
+        XCTAssertEqual(GenieGeometry.destination(cornerOf: CGRect(x: 0, y: 25, width: 1440, height: 850)), CGPoint(x: 1440, y: 25))
+        // Layar kedua di kiri dengan origin negatif.
+        XCTAssertEqual(GenieGeometry.destination(cornerOf: CGRect(x: -1920, y: 0, width: 1920, height: 1055)), CGPoint(x: 0, y: 0))
+    }
+
     func testDestinationOnScreenWithNegativeOrigin() {
         let point = GenieGeometry.destination(statusItemFrame: CGRect(x: -300, y: 900, width: 24, height: 24))
         XCTAssertEqual(point, CGPoint(x: -288, y: 900))

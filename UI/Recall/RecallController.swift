@@ -14,13 +14,15 @@ final class RecallController {
     private var isCollapsed = false
     private var localMonitor: Any?
 
-    /// Letak ikon menu bar (koordinat layar); tujuan Genie. `nil` = pakai kursor.
-    var iconFrame: () -> CGRect? = { nil }
+    /// Dipasang AppDelegate: Edit snap yang sedang tampil.
+    var onEdit: (UUID) -> Void = { _ in }
 
     var isVisible: Bool { panel != nil }
 
+    /// Genie Recall HUD menuju pojok kanan-bawah layar, sama dengan Quick-HUD.
     private func genieTarget(fallback: CGPoint) -> CGPoint {
-        iconFrame().map(GenieGeometry.destination(statusItemFrame:)) ?? fallback
+        guard let area = (panel?.screen ?? NSScreen.main)?.visibleFrame else { return fallback }
+        return GenieGeometry.destination(cornerOf: area)
     }
 
     init(history: SnapHistory) {
@@ -47,6 +49,7 @@ final class RecallController {
         panel.onKey = { [weak self] event in self?.handleKey(event) ?? false }
         let view = RecallView(model: model, availableHeight: max(area.height - 160, 100),
                               onClose: { [weak self] in self?.dismiss(animated: true) },
+                              onEdit: { [weak self] in if let id = self?.model?.currentID { self?.onEdit(id) } },
                               onDrag: { [weak self] phase in self?.drag(phase) })
         let hosting = FirstMouseHostingView(rootView: view)
         hosting.hoverTracker.onChange = { [weak self] inside in self?.hoverChanged(inside) }
@@ -122,6 +125,8 @@ final class RecallController {
         case 124: model.move(.next)
         case 36, 76: model.copy()
         case 51, 117: withAnimation(Motion.spring) { model.delete() }
+        case 14: // E
+            if let id = model.currentID { onEdit(id) }
         default: return false
         }
         return true

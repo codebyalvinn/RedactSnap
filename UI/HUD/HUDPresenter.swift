@@ -15,13 +15,23 @@ final class HUDPresenter {
     /// HUD disembunyikan karena gambarnya sedang dibawa ke luar.
     private var isCollapsed = false
 
-    /// Letak ikon menu bar (koordinat layar); tujuan Genie. `nil` = pakai kursor.
-    var iconFrame: () -> CGRect? = { nil }
+    /// Dipasang AppDelegate: tombol Edit ditekan.
+    var onEdit: () -> Void = {}
 
     var isVisible: Bool { panel != nil }
 
+    /// Serah terima gambar asli ke editor lalu menutup HUD tanpa animasi (timer dibatalkan dulu).
+    func handOffToEditor() -> EditorHandoff? {
+        timer.cancel()
+        guard let handoff = model?.handOffToEditor() else { return nil }
+        dismiss(animated: false)
+        return handoff
+    }
+
+    /// Genie Quick-HUD selalu menuju pojok kanan-bawah layar (tempat HUD berada).
     private func genieTarget(fallback: CGPoint) -> CGPoint {
-        iconFrame().map(GenieGeometry.destination(statusItemFrame:)) ?? fallback
+        guard let area = (panel?.screen ?? NSScreen.main)?.visibleFrame else { return fallback }
+        return GenieGeometry.destination(cornerOf: area)
     }
 
     /// `source`: area layar yang tadi diseleksi, asal transisi ke pratinjau.
@@ -35,6 +45,7 @@ final class HUDPresenter {
             model: model,
             animatesSlide: !flies,
             onClose: { [weak self] in self?.dismiss(animated: true) },
+            onEdit: { [weak self] in self?.onEdit() },
             onHover: { [weak self] inside in self?.hoverChanged(inside) },
             onDrag: { [weak self] phase in self?.drag(phase) }
         )

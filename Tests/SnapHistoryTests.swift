@@ -209,3 +209,54 @@ final class SnapStorageTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
     }
 }
+
+@MainActor
+final class SnapHistoryReplaceTests: XCTestCase {
+    private var clock = Date(timeIntervalSince1970: 2_000_000)
+    private var store = InMemorySnapStore()
+    private var defaults: UserDefaults!
+
+    override func setUp() {
+        super.setUp()
+        store = InMemorySnapStore()
+        defaults = UserDefaults(suiteName: "SnapHistoryReplaceTests")
+        defaults.removePersistentDomain(forName: "SnapHistoryReplaceTests")
+    }
+
+    private func makeHistory() -> SnapHistory {
+        SnapHistory(store: store, defaults: defaults, now: { self.clock })
+    }
+
+    func testReplaceKeepsIDEpochAndSourceAppButUpdatesImageAndCount() throws {
+        let history = makeHistory()
+        let id = try XCTUnwrap(history.add(png: Data([1]), redactedCount: 2, sourceApp: "Slack"))
+        let epoch = try XCTUnwrap(history.entries.first).createdAt
+        clock.addTimeInterval(600)
+        XCTAssertEqual(history.replace(id: id, png: Data([9, 9]), redactionCount: 5), id)
+        XCTAssertEqual(history.entries.count, 1)
+        let entry = try XCTUnwrap(history.entries.first)
+        XCTAssertEqual(entry.id, id)
+        XCTAssertEqual(entry.createdAt, epoch)
+        XCTAssertEqual(entry.redactedCount, 5)
+        XCTAssertEqual(history.pngData(for: id), Data([9, 9]))
+        let payload = try XCTUnwrap(store.load(id: id))
+        XCTAssertEqual(SnapPayload.decode(payload).sourceApp, "Slack")
+    }
+
+    func testReplaceAddsNewEntryWhenOriginalIsGone() throws {
+        let history = makeHistory()
+        let id = try XCTUnwrap(history.add(png: Data([1]), redactedCount: 1))
+        history.remove(id)
+        let new = history.replace(id: id, png: Data([2]), redactionCount: 0)
+        XCTAssertNotNil(new)
+        XCTAssertNotEqual(new, id)
+        XCTAssertEqual(history.entries.count, 1)
+    }
+
+    func testReplaceWithNilIDOnlyAddsWhenRetentionAllows() {
+        let history = makeHistory()
+        history.retention = .off
+        XCTAssertNil(history.replace(id: nil, png: Data([1]), redactionCount: 1))
+        XCTAssertTrue(history.entries.isEmpty)
+    }
+}

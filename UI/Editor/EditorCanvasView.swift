@@ -1,0 +1,254 @@
+import AppKit
+import SwiftUI
+
+/// Kanvas berbasis layer: gambar, kotak OCR, dan bingkai crop. Tanpa `draw(_:)` layar penuh
+/// (pelajaran overlay seleksi: `draw` menahan ±151 MB).
+final class EditorCanvasView: NSView {
+    weak var document: EditorDocument?
+
+    private let shadowLayer = CALayer()
+    private let imageLayer = CALayer()
+    private var regionLayers: [CAShapeLayer] = []
+    private let dimLayer = CAShapeLayer()
+    private let cropBorder = CAShapeLayer()
+    private var handleLayers: [CALayer] = []
+    private let sizeLabel = CATextLayer()
+
+    private enum Drag {
+        case newCrop(start: CGPoint)
+        case resize(CropHandle)
+        case move(last: CGPoint)
+    }
+    private var drag: Drag?
+    private var hoveredRegion: Int?
+
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        shadowLayer.shadowColor = NSColor.black.cgColor
+        shadowLayer.shadowOpacity = 0.22
+        shadowLayer.shadowRadius = 14
+        shadowLayer.shadowOffset = CGSize(width: 0, height: -4)
+        imageLayer.cornerRadius = 8
+        imageLayer.masksToBounds = true
+        imageLayer.magnificationFilter = .nearest
+        imageLayer.minificationFilter = .trilinear
+        dimLayer.fillRule = .evenOdd
+        dimLayer.fillColor = NSColor.black.withAlphaComponent(0.5).cgColor
+        cropBorder.fillColor = nil
+        cropBorder.strokeColor = NSColor.white.cgColor
+        cropBorder.lineWidth = 1.5
+        sizeLabel.fontSize = 11
+        sizeLabel.alignmentMode = .center
+        sizeLabel.contentsScale = 2
+        sizeLabel.foregroundColor = NSColor.white.cgColor
+        sizeLabel.backgroundColor = NSColor.black.withAlphaComponent(0.6).cgColor
+        sizeLabel.cornerRadius = 9
+        [shadowLayer, imageLayer, dimLayer, cropBorder, sizeLabel].forEach { layer?.addSublayer($0) }
+        for _ in CropHandle.allCases {
+            let handle = CALayer()
+            handle.backgroundColor = NSColor.white.cgColor
+            handle.borderColor = NSColor.black.withAlphaComponent(0.35).cgColor
+            handle.borderWidth = 0.5
+            handle.cornerRadius = 2
+            layer?.addSublayer(handle)
+            handleLayers.append(handle)
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) tidak dipakai") }
+
+    override func layout() {
+        super.layout()
+        refresh()
+    }
+
+    // MARK: Tampilan
+
+    private var visible: CGRect { document?.visibleRect ?? .zero }
+    private var display: CGRect { EditorGeometry.displayRect(visible: visible, in: bounds) }
+
+    func refresh() {
+        guard let document else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+
+        let display = display
+        let visible = visible
+        shadowLayer.frame = display
+        shadowLayer.shadowPath = CGPath(roundedRect: shadowLayer.bounds, cornerWidth: 8, cornerHeight: 8, transform: nil)
+        imageLayer.frame = display
+        imageLayer.contents = document.previewImage
+        imageLayer.contentsRect = EditorGeometry.normalized(visible, in: document.imageSize)
+        imageLayer.backgroundColor = document.previewImage == nil ? NSColor.black.withAlphaComponent(0.08).cgColor : nil
+        updateRegions(document, display: display, visible: visible)
+        updateCrop(document, display: display, visible: visible)
+        window?.invalidateCursorRects(for: self)
+    }
+
+    private func updateRegions(_ document: EditorDocument, display: CGRect, visible: CGRect) {
+        let regions = document.mode == .live && document.tool == .select ? document.state.autoRegions : []
+        while regionLayers.count < regions.count {
+            let layer = CAShapeLayer()
+            layer.fillColor = nil
+            self.layer?.addSublayer(layer)
+            regionLayers.append(layer)
+        }
+        for (index, layer) in regionLayers.enumerated() {
+            guard index < regions.count else { layer.isHidden = true; continue }
+            let region = regions[index]
+            let rect = EditorGeometry.canvasRect(fromImage: region.rect, display: display, visible: visible)
+            layer.isHidden = !rect.intersects(display)
+            layer.path = CGPath(roundedRect: rect, cornerWidth: 3, cornerHeight: 3, transform: nil)
+            layer.strokeColor = (region.isRedacted ? NSColor.systemRed : NSColor.systemGray).cgColor
+            layer.lineWidth = hoveredRegion == region.id ? 2.5 : 1.5
+            layer.lineDashPattern = region.isRedacted ? nil : [4, 3]
+        }
+    }
+
+    private func updateCrop(_ document: EditorDocument, display: CGRect, visible: CGRect) {
+        let draft = document.cropDraft
+        let active = document.tool == .crop && draft != nil
+        [dimLayer, cropBorder, sizeLabel].forEach { $0.isHidden = !active }
+        handleLayers.forEach { $0.isHidden = !active }
+        guard active, let draft else { return }
+        let frame = EditorGeometry.canvasRect(fromImage: draft, display: display, visible: visible)
+        let outer = CGMutablePath()
+        outer.addRect(display)
+        outer.addRect(frame)
+        dimLayer.path = outer
+        cropBorder.path = CGPath(rect: frame, transform: nil)
+        let points: [CropHandle: CGPoint] = [
+            .topLeft: CGPoint(x: frame.minX, y: frame.minY), .top: CGPoint(x: frame.midX, y: frame.minY),
+            .topRight: CGPoint(x: frame.maxX, y: frame.minY), .right: CGPoint(x: frame.maxX, y: frame.midY),
+            .bottomRight: CGPoint(x: frame.maxX, y: frame.maxY), .bottom: CGPoint(x: frame.midX, y: frame.maxY),
+            .bottomLeft: CGPoint(x: frame.minX, y: frame.maxY), .left: CGPoint(x: frame.minX, y: frame.midY)
+        ]
+        for (handle, layer) in zip(CropHandle.allCases, handleLayers) {
+            let point = points[handle] ?? .zero
+            layer.frame = CGRect(x: point.x - 4, y: point.y - 4, width: 8, height: 8)
+        }
+        sizeLabel.string = "\(Int(draft.width.rounded())) × \(Int(draft.height.rounded())) px"
+        let labelSize = CGSize(width: 92, height: 18)
+        sizeLabel.frame = CGRect(x: min(frame.maxX - labelSize.width - 6, bounds.maxX - labelSize.width - 4),
+                                 y: min(frame.maxY - labelSize.height - 6, bounds.maxY - labelSize.height - 4),
+                                 width: labelSize.width, height: labelSize.height)
+    }
+
+    // MARK: Kursor
+
+    override func resetCursorRects() {
+        guard let document else { return }
+        addCursorRect(bounds, cursor: document.tool == .crop ? .crosshair : .arrow)
+        guard document.tool == .select, document.mode == .live else { return }
+        for region in document.state.autoRegions {
+            let rect = EditorGeometry.canvasRect(fromImage: region.rect, display: display, visible: visible)
+            addCursorRect(rect.intersection(display), cursor: .pointingHand)
+        }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                                       owner: self, userInfo: nil))
+    }
+
+    // MARK: Mouse
+
+    private func imagePoint(_ event: NSEvent) -> CGPoint {
+        EditorGeometry.imagePoint(fromCanvas: convert(event.locationInWindow, from: nil), display: display, visible: visible)
+    }
+
+    /// Kotak OCR di bawah kursor; target minimal 12 pt di kanvas.
+    private func regionID(at event: NSEvent) -> Int? {
+        guard let document, document.mode == .live, document.tool == .select else { return nil }
+        let point = convert(event.locationInWindow, from: nil)
+        let display = display, visible = visible
+        var best: (id: Int, area: CGFloat)?
+        for region in document.state.autoRegions {
+            var rect = EditorGeometry.canvasRect(fromImage: region.rect, display: display, visible: visible)
+            if rect.width < 12 { rect = rect.insetBy(dx: (rect.width - 12) / 2, dy: 0) }
+            if rect.height < 12 { rect = rect.insetBy(dx: 0, dy: (rect.height - 12) / 2) }
+            guard rect.contains(point) else { continue }
+            let area = rect.width * rect.height
+            if best == nil || area < best!.area { best = (region.id, area) }
+        }
+        return best?.id
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        let id = regionID(at: event)
+        if id != hoveredRegion {
+            hoveredRegion = id
+            refresh()
+        }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        if hoveredRegion != nil { hoveredRegion = nil; refresh() }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        guard let document else { return }
+        switch document.tool {
+        case .select:
+            if let id = regionID(at: event) { document.toggleRegion(id: id) }
+        case .crop:
+            guard let draft = document.cropDraft else { return }
+            let canvas = convert(event.locationInWindow, from: nil)
+            let frame = EditorGeometry.canvasRect(fromImage: draft, display: display, visible: visible)
+            let point = imagePoint(event)
+            if let handle = EditorGeometry.handle(at: canvas, in: frame) {
+                drag = .resize(handle)
+            } else if frame.contains(canvas) {
+                drag = .move(last: point)
+            } else {
+                drag = .newCrop(start: point)
+            }
+        }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let document, document.tool == .crop, let draft = document.cropDraft, let drag else { return }
+        let bounds = CGRect(origin: .zero, size: document.imageSize)
+        let point = imagePoint(event)
+        switch drag {
+        case .newCrop(let start):
+            document.cropDraft = EditorGeometry.newCrop(from: start, to: point, bounds: bounds)
+        case .resize(let handle):
+            document.cropDraft = EditorGeometry.resize(draft, handle: handle, to: point, bounds: bounds,
+                                                       lockAspect: event.modifierFlags.contains(.shift))
+        case .move(let last):
+            document.cropDraft = EditorGeometry.move(draft, by: CGSize(width: point.x - last.x, height: point.y - last.y), within: bounds)
+            self.drag = .move(last: point)
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        drag = nil
+    }
+}
+
+/// Jembatan SwiftUI → kanvas.
+struct EditorCanvas: NSViewRepresentable {
+    @ObservedObject var document: EditorDocument
+
+    func makeNSView(context: Context) -> EditorCanvasView {
+        let view = EditorCanvasView()
+        view.document = document
+        return view
+    }
+
+    func updateNSView(_ view: EditorCanvasView, context: Context) {
+        view.document = document
+        view.refresh()
+    }
+}

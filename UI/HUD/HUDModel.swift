@@ -13,7 +13,7 @@ final class HUDModel: ObservableObject {
     /// Pratinjau disembunyikan selagi transisi membawanya ke jendela.
     @Published var isPreviewHidden = false
 
-    private let original: CGImage?
+    private var original: CGImage?
     private let scale: CGFloat
     private let write: (PasteboardWriter.Payload) -> Bool
     /// Keadaan yang saat ini benar-benar ada di clipboard.
@@ -25,6 +25,28 @@ final class HUDModel: ObservableObject {
     /// Dipanggil setelah toggle berhasil ditulis ke clipboard (untuk menyamakan Snap Clipboard).
     var onCommit: ((PasteboardWriter.Payload, RedactionOutcome) -> Void)?
     private(set) var renderTask: Task<Void, Never>?
+    /// Entri riwayat milik gambar ini (dipasang AppDelegate), supaya editor menimpa entri yang sama.
+    var historyEntryID: UUID?
+
+    /// Edit tersedia bila gambar asli masih ada, tidak sedang merender toggle, dan cukup kecil.
+    var canEdit: Bool {
+        guard let original, revision == committedRevision, case .done = status else { return false }
+        return EditorLimits.canEdit(pixelWidth: original.width, pixelHeight: original.height)
+    }
+
+    /// Serah terima ke editor: gambar asli + kotak pindah (bukan disalin); HUD tidak memegangnya lagi.
+    func handOffToEditor() -> EditorHandoff? {
+        guard canEdit, let original else { return nil }
+        let handoff = EditorHandoff(original: original, regions: regions, scale: scale, historyEntryID: historyEntryID)
+        supersede()
+        renderTask?.cancel()
+        self.original = nil
+        image = nil
+        regions = []
+        committedRegions = []
+        committedPNG = nil
+        return handoff
+    }
 
     /// Status tanpa gambar (menyiapkan atau gagal).
     init(status: HUDStatus) {

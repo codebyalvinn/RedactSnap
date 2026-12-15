@@ -5,6 +5,7 @@ struct RecallView: View {
     @ObservedObject var model: RecallModel
     let availableHeight: CGFloat
     let onClose: () -> Void
+    var onEdit: () -> Void = {}
     let onDrag: (DragPhase) -> Void
 
     @State private var isPopped = false
@@ -95,6 +96,10 @@ struct RecallView: View {
         HStack(spacing: 8) {
             Button { model.copy() } label: { Label("Copy ↩", systemImage: "doc.on.doc") }
                 .buttonStyle(CapsuleButtonStyle(isPrimary: true))
+            Button(action: onEdit) { Label("Edit E", systemImage: "pencil") }
+                .buttonStyle(CapsuleButtonStyle())
+                .disabled(!canEdit)
+                .help(canEdit ? "Edit (E)" : EditorLimits.tooLargeTooltip)
             Button { withAnimation(Motion.spring) { model.delete() } } label: { Label("Delete ⌫", systemImage: "trash") }
                 .buttonStyle(CapsuleButtonStyle())
         }
@@ -113,6 +118,8 @@ struct RecallView: View {
         .disabled(!enabled)
         .accessibilityLabel(label)
     }
+
+    private var canEdit: Bool { model.card.map { EditorLimits.canEdit($0.pixelSize) } ?? true }
 
     private func dragContent() -> (png: Data, preview: CGImage)? {
         guard let id = model.currentID, let image = model.image, let png = model.history.pngData(for: id) else { return nil }

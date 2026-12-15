@@ -9,6 +9,7 @@ struct ShelfActions {
     var buy: () -> Void = {}
     var showAbout: () -> Void = {}
     var quit: () -> Void = {}
+    var edit: (UUID) -> Void = { _ in }
 }
 
 /// Keadaan Snap Shelf dan flyout-nya. Kartu hanya dimuat saat terlihat dan dilepas saat shelf ditutup.
@@ -97,6 +98,10 @@ final class ShelfModel: ObservableObject {
     }
 
     // MARK: Aksi kartu
+
+    func edit(_ id: UUID) {
+        actions.edit(id)
+    }
 
     func copy(_ id: UUID) {
         guard history.copy(id) else { return }

@@ -5,6 +5,7 @@ struct HUDContentView: View {
     @ObservedObject var model: HUDModel
     let availableHeight: CGFloat
     let onClose: () -> Void
+    var onEdit: () -> Void = {}
     let onDrag: (DragPhase) -> Void
 
     @State private var isPopped = false
@@ -48,6 +49,9 @@ struct HUDContentView: View {
                 .id(model.status.title)
                 .transition(.opacity)
             Spacer(minLength: 4)
+            if model.image != nil {
+                HUDEditButton(isEnabled: model.canEdit, action: onEdit)
+            }
             HUDCloseButton(action: onClose)
         }
         .padding(.horizontal, 4)

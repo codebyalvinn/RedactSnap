@@ -12,6 +12,11 @@ enum GenieGeometry {
         CGPoint(x: frame.midX, y: frame.minY)
     }
 
+    /// Titik tujuan Genie untuk Quick-HUD dan Recall HUD: pojok kanan-bawah area layar yang bisa dipakai.
+    static func destination(cornerOf visibleFrame: CGRect) -> CGPoint {
+        CGPoint(x: visibleFrame.maxX, y: visibleFrame.minY)
+    }
+
     /// Kotak gambar drag di sekitar titik lepas, sebagai asal Genie menuju ikon menu bar.
     static func dropRect(around point: CGPoint, aspect: CGFloat, maxSide: CGFloat = 150) -> CGRect {
         let aspect = max(aspect, 0.01)
