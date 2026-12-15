@@ -10,6 +10,8 @@ final class HUDModel: ObservableObject {
     @Published private(set) var regions: [DetectedRegion]
     /// Naik setiap clipboard ditulis ulang, untuk mengedipkan header.
     @Published private(set) var copyCount = 0
+    /// Pratinjau disembunyikan selagi transisi membawanya ke jendela.
+    @Published var isPreviewHidden = false
 
     private let original: CGImage?
     private let scale: CGFloat

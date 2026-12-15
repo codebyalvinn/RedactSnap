@@ -8,50 +8,41 @@ struct PermissionView: View {
 
     var body: some View {
         VStack(spacing: Layout.sectionSpacing) {
-            HeroIcon(systemName: "eye.slash.fill")
+            RedactionDemo()
+                .padding(.bottom, 4)
 
             VStack(spacing: Layout.itemSpacing) {
                 Text("RedactSnap needs Screen Recording access")
-                    .font(.title3.weight(.semibold))
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
                 Text("To blur secrets, RedactSnap must see the area you select. Here's exactly what happens:")
+                    .font(.system(size: 13, design: .rounded))
                     .foregroundColor(.secondary)
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
 
-            VStack(alignment: .leading, spacing: 12) {
-                bullet("viewfinder", "Only the area you drag is captured")
-                bullet("desktopcomputer", "Text recognition runs on this Mac (Apple Vision). Nothing is uploaded, ever.")
-                bullet("hand.raised.fill", "No account, no analytics, no tracking")
+            VStack(spacing: Layout.itemSpacing) {
+                FeatureCard(symbol: "viewfinder", tint: .blue,
+                            text: "Only the area you drag is captured", order: 0)
+                FeatureCard(symbol: "desktopcomputer", tint: .purple,
+                            text: "Text recognition runs on this Mac (Apple Vision). Nothing is uploaded, ever.", order: 1)
+                FeatureCard(symbol: "hand.raised.fill", tint: .pink,
+                            text: "No account, no analytics, no tracking", order: 2)
             }
-            .padding(Layout.sectionSpacing)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.primary.opacity(0.05),
-                        in: RoundedRectangle(cornerRadius: Layout.groupCornerRadius, style: .continuous))
 
             Text("macOS will ask you to restart RedactSnap after you turn it on. That's normal.")
-                .font(.callout)
+                .font(.system(size: 12, design: .rounded))
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             buttons
-                .controlSize(.large)
+                .animation(Motion.spring, value: model.step)
         }
         .padding([.horizontal, .bottom], Layout.windowPadding)
-        .padding(.top, Layout.itemSpacing)
-        .frame(width: 440)
-    }
-
-    private func bullet(_ symbol: String, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: symbol)
-                .foregroundColor(.accentColor)
-                .frame(width: 20)
-                .accessibilityHidden(true)
-            Text(text)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        .padding(.top, Layout.titleBarInset)
+        .frame(width: 420)
+        .background(GlassBackdrop())
     }
 
     @ViewBuilder
@@ -59,27 +50,32 @@ struct PermissionView: View {
         switch model.step {
         case .intro:
             HStack {
-                Spacer()
                 Button("Not Now", action: onNotNow)
                     .keyboardShortcut(.cancelAction)
+                    .buttonStyle(CapsuleButtonStyle())
+                Spacer()
                 Button("Open System Settings", action: model.openSystemSettings)
                     .keyboardShortcut(.defaultAction)
+                    .buttonStyle(CapsuleButtonStyle(isPrimary: true))
             }
+            .transition(.opacity)
         case .waiting:
             HStack(spacing: Layout.itemSpacing) {
                 ProgressView()
                     .controlSize(.small)
                 Text("Waiting for permission…")
+                    .font(.system(size: 13, design: .rounded))
                 Spacer()
                 Button("Not Now", action: onNotNow)
                     .keyboardShortcut(.cancelAction)
+                    .buttonStyle(CapsuleButtonStyle())
             }
+            .transition(.move(edge: .trailing).combined(with: .opacity))
         case .restart:
-            HStack {
-                Spacer()
-                Button("Restart RedactSnap", action: onRestart)
-                    .keyboardShortcut(.defaultAction)
-            }
+            Button("Restart RedactSnap", action: onRestart)
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(CapsuleButtonStyle(isPrimary: true))
+                .transition(.scale.combined(with: .opacity))
         }
     }
 }

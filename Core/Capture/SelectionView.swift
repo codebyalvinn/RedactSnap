@@ -28,7 +28,7 @@ final class SelectionView: NSView {
         dimLayer.fillRule = .evenOdd
 
         labelLayer.backgroundColor = NSColor.black.withAlphaComponent(0.75).cgColor
-        labelLayer.cornerRadius = 4
+        labelLayer.cornerRadius = 9
 
         textLayer.font = labelFont
         textLayer.fontSize = labelFont.pointSize
@@ -52,6 +52,12 @@ final class SelectionView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 0
+            fade.duration = 0.14
+            dimLayer.add(fade, forKey: "fadeIn")
+        }
         textLayer.contentsScale = window?.backingScaleFactor ?? 2
     }
 

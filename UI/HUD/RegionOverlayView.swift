@@ -15,6 +15,8 @@ struct RegionOverlayView: View {
                 box(index)
             }
         }
+        .animation(Motion.spring, value: hovered)
+        .animation(Motion.fade, value: regions.map(\.isRedacted))
     }
 
     private func box(_ index: Int) -> some View {

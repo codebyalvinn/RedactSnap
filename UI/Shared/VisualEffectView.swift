@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Material kaca dengan sudut membulat. `maskImage` dipakai agar blur dan bayangan jendela
+/// Material kaca, opsional dengan sudut membulat. `maskImage` dipakai agar blur dan bayangan jendela
 /// ikut membulat (clip SwiftUI tidak memotong material di belakang jendela).
 struct VisualEffectView: NSViewRepresentable {
     let material: NSVisualEffectView.Material

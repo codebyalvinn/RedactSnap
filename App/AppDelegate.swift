@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let warmUp = OCRWarmUp()
     private let signposter = OSSignposter(subsystem: "com.redactsnap.app", category: "performance")
     private let hud = HUDPresenter()
-    private let licenseGate = LicenseGate()
+    private let licenseGate = LicenseGate(defaults: AppDefaults.store)
     private var licenseWindow: LicenseWindow?
     /// Menandai redaksi terbaru, agar hasil lama yang telat tidak menimpa clipboard.
     private var generation = 0
@@ -91,10 +91,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hud.supersede()
         generation += 1
         let current = generation
-        Task { await redact(request, generation: current) }
+        let area = selection.rect
+        Task { await redact(request, from: area, generation: current) }
     }
 
-    private func redact(_ request: CaptureRequest, generation current: Int) async {
+    private func redact(_ request: CaptureRequest, from area: CGRect, generation current: Int) async {
         let started = Date()
         let interval = signposter.beginInterval("redaction")
         defer { signposter.endInterval("redaction", interval) }
@@ -119,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             licenseGate.recordSuccessfulRedaction()
             let milliseconds = Int(Date().timeIntervalSince(started) * 1000)
             logger.notice("redaction done: \(String(describing: result.outcome), privacy: .public), \(result.image.width, privacy: .public)x\(result.image.height, privacy: .public) px, \(milliseconds, privacy: .public) ms")
-            hud.show(HUDModel(result: result, write: { PasteboardWriter.write($0) }))
+            hud.show(HUDModel(result: result, write: { PasteboardWriter.write($0) }), flyingFrom: area)
         } catch RedactionError.unreadable {
             guard current == generation else { return }
             logger.error("redaction failed: text unreadable")

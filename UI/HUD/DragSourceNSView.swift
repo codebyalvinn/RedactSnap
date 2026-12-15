@@ -7,9 +7,11 @@ final class DragSourceNSView: NSView, NSDraggingSource {
     var onClick: (CGPoint) -> Void = { _ in }
     var onHover: (CGPoint?) -> Void = { _ in }
     var dragContent: () -> (png: Data, preview: CGImage)? = { nil }
-    var onDragChanged: (Bool) -> Void = { _ in }
+    var onDrag: (DragPhase) -> Void = { _ in }
 
     private var mouseDownPoint: CGPoint?
+    /// Gambar drag dikecilkan begitu keluar jendela agar tidak menutupi tujuan.
+    private var thumbnail: CGImage?
     private var hoverArea: NSTrackingArea?
 
     // Koordinat sama dengan SwiftUI (asal kiri atas).
@@ -67,9 +69,30 @@ final class DragSourceNSView: NSView, NSDraggingSource {
         context == .outsideApplication ? .copy : []
     }
 
+    func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
+        if let window, !window.frame.contains(screenPoint), let thumbnail {
+            shrink(session, image: thumbnail, at: window.convertPoint(fromScreen: screenPoint))
+            self.thumbnail = nil
+        }
+        onDrag(.moved(screenPoint))
+    }
+
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint,
                          operation: NSDragOperation) {
-        onDragChanged(false)
+        thumbnail = nil
+        onDrag(.ended(success: !operation.isEmpty))
+    }
+
+    private func shrink(_ session: NSDraggingSession, image: CGImage, at windowPoint: NSPoint) {
+        let factor = min(150 / max(bounds.width, bounds.height), 1)
+        let size = CGSize(width: bounds.width * factor, height: bounds.height * factor)
+        let center = convert(windowPoint, from: nil)
+        let frame = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2,
+                           width: size.width, height: size.height)
+        session.enumerateDraggingItems(options: [], for: self, classes: [NSPasteboardItem.self],
+                                       searchOptions: [:]) { item, _, _ in
+            item.setDraggingFrame(frame, contents: NSImage(cgImage: image, size: size))
+        }
     }
 
     private func beginDrag(with event: NSEvent) {
@@ -81,7 +104,8 @@ final class DragSourceNSView: NSView, NSDraggingSource {
         }
         let draggingItem = NSDraggingItem(pasteboardWriter: item)
         draggingItem.setDraggingFrame(bounds, contents: NSImage(cgImage: content.preview, size: bounds.size))
-        onDragChanged(true)
+        thumbnail = content.preview
+        onDrag(.began)
         beginDraggingSession(with: [draggingItem], event: event, source: self)
     }
 

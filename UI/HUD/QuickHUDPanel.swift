@@ -9,9 +9,7 @@ final class QuickHUDPanel: NSPanel {
 
     /// Reduce Motion: hanya fade, tanpa gerakan.
     private static var slideOffset: CGFloat {
-        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            || AccessibilityOverrides.reduceMotion
-        return reduce ? 0 : -slide
+        Motion.isReduced ? 0 : -slide
     }
 
     init() {
@@ -31,37 +29,75 @@ final class QuickHUDPanel: NSPanel {
         animationBehavior = .none
     }
 
-    /// Pojok kanan bawah layar yang memuat kursor; fade + slide saat pertama muncul.
-    func show(model: HUDModel, onClose: @escaping () -> Void, onHover: @escaping (Bool) -> Void,
-              onDragChanged: @escaping (Bool) -> Void) {
-        let content = HUDContentView(model: model, onClose: onClose, onDragChanged: onDragChanged)
+    /// Pojok kanan bawah layar yang memuat kursor. Mengembalikan letak pratinjau di layar.
+    @discardableResult
+    func show(model: HUDModel, animatesSlide: Bool, onClose: @escaping () -> Void,
+              onHover: @escaping (Bool) -> Void, onDrag: @escaping (DragPhase) -> Void) -> CGRect? {
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
+        guard let area = screen?.visibleFrame else { return nil }
+        // Sisakan ruang untuk header, petunjuk, dan margin di layar pendek.
+        let availableHeight = max(area.height - 120, 100)
+
+        let content = HUDContentView(model: model, availableHeight: availableHeight,
+                                     onClose: onClose, onDrag: onDrag)
         let hosting = FirstMouseHostingView(rootView: content)
         hosting.hoverTracker.onChange = onHover
         contentView = hosting
 
         let size = hosting.fittingSize
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
-        guard let area = screen?.visibleFrame else { return }
         let target = NSRect(x: area.maxX - size.width - Self.margin, y: area.minY + Self.margin,
                             width: size.width, height: size.height)
+        setHidden(false)
+        let preview = model.image.map {
+            HUDLayout.previewFrame(in: target, preview: HUDLayout.previewSize(
+                pixels: CGSize(width: $0.width, height: $0.height), availableHeight: availableHeight))
+        }
 
         guard !isVisible else {
             setFrame(target, display: true)
             invalidateShadow()
-            return
+            return preview
         }
         alphaValue = 0
-        setFrame(target.offsetBy(dx: 0, dy: Self.slideOffset), display: true)
+        setFrame(target.offsetBy(dx: 0, dy: animatesSlide ? Self.slideOffset : 0), display: true)
         orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = Self.duration
+            context.duration = Motion.duration(Self.duration)
             animator().alphaValue = 1
             animator().setFrame(target, display: true)
         } completionHandler: { [weak self] in
             // Bayangan dihitung ulang mengikuti sudut membulat.
             self?.invalidateShadow()
         }
+        return preview
+    }
+
+    /// Disembunyikan selama drag-out tanpa ditutup, agar sumber drag tetap hidup.
+    func setHidden(_ hidden: Bool) {
+        ignoresMouseEvents = hidden
+        alphaValue = hidden ? 0 : 1
+    }
+
+    /// Potret isi jendela untuk efek Genie (material kaca diganti warna solid).
+    func snapshot() -> CGImage? {
+        guard let view = contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+            return nil
+        }
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        guard let content = bitmap.cgImage,
+              let context = CGContext(data: nil, width: content.width, height: content.height,
+                                      bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let rect = CGRect(x: 0, y: 0, width: content.width, height: content.height)
+        let radius = HUDLayout.cornerRadius * CGFloat(content.width) / max(view.bounds.width, 1)
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            context.setFillColor(NSColor.windowBackgroundColor.cgColor)
+        }
+        context.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+        context.fillPath()
+        context.draw(content, in: rect)
+        return context.makeImage()
     }
 
     func dismiss(animated: Bool) {
@@ -70,7 +106,7 @@ final class QuickHUDPanel: NSPanel {
             return
         }
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = Self.duration
+            context.duration = Motion.duration(Self.duration)
             animator().alphaValue = 0
             animator().setFrame(frame.offsetBy(dx: 0, dy: Self.slideOffset), display: true)
         }, completionHandler: { [self] in

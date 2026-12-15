@@ -45,7 +45,11 @@
 ```
 | Aspek | Spesifikasi |
 |---|---|
-| Tampilan | Material `.hudWindow`, sudut 14 pt, border 0,5 pt, bayangan lembut; Reduce Transparency → warna solid, Reduce Motion → fade saja. |
+| Tampilan | Material `.hudWindow`, sudut 14 pt, border 0,5 pt, bezel 6 pt; Reduce Transparency → warna solid. |
+| Ukuran | Lebar mengikuti rasio gambar (min 200 pt). Pratinjau maks 420×280 pt, potret sampai tinggi 440 pt. |
+| Transisi | Hasil **yang sudah diblur** terbang dari area seleksi ke pratinjau (±0,46 dtk; clipboard sudah siap lebih dulu). |
+| Drag keluar jendela | HUD menutup dengan efek Genie ke arah kursor. Drop gagal/`Esc` → HUD kembali; drop berhasil → HUD ditutup. |
+| Reduce Motion | Tanpa terbang/Genie/pegas; hanya fade. |
 | Posisi | Pojok kanan bawah layar yang memuat kursor, margin 20 pt; muncul dengan fade + slide 8 pt (0,18 dtk). |
 | Panel | `NSPanel` non-activating sesuai skill appkit-hud-bridge (fokus app aktif tidak dicuri). |
 | Kotak sensitif | Blur aktif, outline merah 1,5 pt. Klik → unblur (outline jadi putus-putus abu). |

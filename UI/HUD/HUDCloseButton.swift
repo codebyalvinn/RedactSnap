@@ -13,9 +13,10 @@ struct HUDCloseButton: View {
                 .foregroundColor(isHovered ? .primary : .secondary)
                 .frame(width: 20, height: 20)
                 .contentShape(Rectangle())
+                .scaleEffect(isHovered && !Motion.isReduced ? 1.18 : 1)
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .onHover { inside in withAnimation(Motion.spring) { isHovered = inside } }
         .accessibilityLabel("Close")
     }
 }

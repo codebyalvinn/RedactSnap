@@ -1,27 +1,43 @@
 import AppKit
 
-/// Siklus hidup Quick-HUD: tampil, auto-dismiss 8 dtk (dijeda saat hover), dan tutup.
+/// Siklus hidup Quick-HUD: tampil (dengan transisi), auto-dismiss 8 dtk (dijeda saat hover),
+/// bersembunyi selama drag-out, dan tutup.
 @MainActor
 final class HUDPresenter {
     private var panel: QuickHUDPanel?
     /// `weak`: setelah HUD ditutup, gambar ikut terlepas.
     private weak var model: HUDModel?
     private let timer = AutoDismissTimer()
+    private let flight = FlightAnimator()
+    private let genie = GenieAnimator()
     /// Selama drag-out, HUD tidak boleh hilang.
     private var isDragging = false
+    /// HUD disembunyikan karena gambarnya sedang dibawa ke luar.
+    private var isCollapsed = false
 
     var isVisible: Bool { panel != nil }
 
-    func show(_ model: HUDModel) {
+    /// `source`: area layar yang tadi diseleksi, asal transisi ke pratinjau.
+    func show(_ model: HUDModel, flyingFrom source: CGRect? = nil) {
         let panel = panel ?? QuickHUDPanel()
         self.panel = panel
         self.model = model
-        panel.show(
+        let flies = source != nil && model.image != nil && !Motion.isReduced
+        model.isPreviewHidden = flies
+        let preview = panel.show(
             model: model,
+            animatesSlide: !flies,
             onClose: { [weak self] in self?.dismiss(animated: true) },
             onHover: { [weak self] inside in self?.hoverChanged(inside) },
-            onDragChanged: { [weak self] dragging in self?.dragChanged(dragging) }
+            onDrag: { [weak self] phase in self?.drag(phase) }
         )
+        if flies, let source, let image = model.image, let preview {
+            flight.fly(image, from: source, to: preview) { [weak model] in
+                model?.isPreviewHidden = false
+            }
+        } else {
+            model.isPreviewHidden = false
+        }
         timer.onFire = { [weak self] in self?.timerFired() }
         // Selama masih menyiapkan, HUD tidak boleh hilang sendiri.
         if model.status == .preparing {
@@ -33,7 +49,10 @@ final class HUDPresenter {
 
     func dismiss(animated: Bool) {
         timer.cancel()
+        flight.cancel()
+        genie.cancel()
         isDragging = false
+        isCollapsed = false
         panel?.dismiss(animated: animated)
         panel = nil
     }
@@ -43,12 +62,51 @@ final class HUDPresenter {
         model?.supersede()
     }
 
-    private func dragChanged(_ dragging: Bool) {
-        isDragging = dragging
-        if dragging {
+    private func drag(_ phase: DragPhase) {
+        switch phase {
+        case .began:
+            isDragging = true
             timer.cancel()
-        } else if let panel {
-            hoverChanged(panel.frame.contains(NSEvent.mouseLocation))
+        case .moved(let point):
+            if isDragging, !isCollapsed, let panel, !panel.frame.contains(point) {
+                collapse(panel, toward: point)
+            }
+        case .ended(let success):
+            isDragging = false
+            if success {
+                // Ditunda satu putaran: sumber drag masih sedang dipanggil sistem.
+                DispatchQueue.main.async { [weak self] in self?.dismiss(animated: false) }
+            } else if isCollapsed, let panel {
+                restore(panel)
+            } else if let panel {
+                hoverChanged(panel.frame.contains(NSEvent.mouseLocation))
+            }
+        }
+    }
+
+    /// Jendela tetap ada (sumber drag), hanya disembunyikan.
+    private func collapse(_ panel: QuickHUDPanel, toward point: CGPoint) {
+        isCollapsed = true
+        flight.cancel()
+        let snapshot = Motion.isReduced ? nil : panel.snapshot()
+        panel.setHidden(true)
+        if let snapshot {
+            genie.run(snapshot, source: panel.frame, target: point, reversed: false) {}
+        }
+    }
+
+    private func restore(_ panel: QuickHUDPanel) {
+        isCollapsed = false
+        model?.isPreviewHidden = false
+        let finish: () -> Void = { [weak self, weak panel] in
+            guard let self, let panel, self.panel === panel else { return }
+            panel.setHidden(false)
+            self.hoverChanged(panel.frame.contains(NSEvent.mouseLocation))
+        }
+        if !Motion.isReduced, let snapshot = panel.snapshot() {
+            genie.run(snapshot, source: panel.frame, target: NSEvent.mouseLocation, reversed: true, completion: finish)
+        } else {
+            finish()
         }
     }
 

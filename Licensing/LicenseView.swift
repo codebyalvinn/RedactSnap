@@ -14,23 +14,26 @@ struct LicenseView: View {
             }
         }
         .padding([.horizontal, .bottom], Layout.windowPadding)
-        .padding(.top, Layout.itemSpacing)
+        .padding(.top, Layout.titleBarInset)
         .frame(width: 420)
+        .background(GlassBackdrop())
+        .animation(Motion.spring, value: model.isActivated)
+        .animation(Motion.spring, value: model.errorMessage)
     }
 
     private var activated: some View {
         VStack(spacing: Layout.sectionSpacing) {
-            HeroIcon(systemName: "checkmark.seal.fill", tint: .green)
+            HeroIcon(systemName: "checkmark.seal.fill", colors: [.green, .teal])
             VStack(spacing: Layout.itemSpacing) {
                 Text("Licensed ✓")
-                    .font(.title3.weight(.semibold))
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
                 Text("Thank you. RedactSnap is unlocked on this Mac.")
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
             }
             Button("Done", action: onDone)
                 .keyboardShortcut(.defaultAction)
-                .controlSize(.large)
+                .buttonStyle(CapsuleButtonStyle(isPrimary: true))
         }
     }
 
@@ -39,7 +42,7 @@ struct LicenseView: View {
             HeroIcon(systemName: "key.fill")
             VStack(spacing: Layout.itemSpacing) {
                 Text("Enter License Key")
-                    .font(.title3.weight(.semibold))
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
                 Text(model.trialLine)
                     .foregroundColor(.secondary)
             }
@@ -52,11 +55,13 @@ struct LicenseView: View {
                         .font(.callout)
                         .foregroundColor(.red)
                         .fixedSize(horizontal: false, vertical: true)
+                        .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
             HStack(spacing: Layout.itemSpacing) {
                 if let url = model.checkoutURL {
                     Button("Buy License…") { onBuy(url) }
+                        .buttonStyle(CapsuleButtonStyle())
                 }
                 Spacer()
                 if model.isActivating {
@@ -67,9 +72,9 @@ struct LicenseView: View {
                     Task { await model.activate() }
                 }
                 .keyboardShortcut(.defaultAction)
+                .buttonStyle(CapsuleButtonStyle(isPrimary: true))
                 .disabled(!model.canActivate)
             }
-            .controlSize(.large)
             Divider()
             HStack(alignment: .firstTextBaseline, spacing: Layout.itemSpacing) {
                 Image(systemName: "lock.fill")
