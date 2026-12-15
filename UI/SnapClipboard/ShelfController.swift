@@ -1,4 +1,7 @@
 import AppKit
+import UniformTypeIdentifiers
+import ImageIO
+import os
 import ScreenCaptureKit
 import Combine
 import SwiftUI
@@ -28,6 +31,14 @@ final class ShelfController: NSObject {
     private var isDragging = false
     private var isCollapsed = false
     private var dragSnapshot: CGImage?
+    /// Potret shelf yang sedang tampil (diambil dari jendela asli lewat ScreenCaptureKit, di luar main thread).
+    /// Dipakai saat menutup/drag supaya frame pertama Genie tidak menunggu `cacheDisplay` (50–60 ms di main thread).
+    private var settledSnapshot: CGImage?
+    private var snapshotIsFresh = false
+    private var refreshTask: Task<Void, Never>?
+    /// Potret penutupan terakhir, dimampatkan (PNG ±100 KB, bukan CGImage 2 MB) supaya RAM idle tetap rendah.
+    /// Dipakai membuka shelf tanpa menunggu pengambilan potret bila isinya sama (kartu, menit, tampilan, ukuran).
+    private var lastClosed: (png: Data, signature: String)?
     private var dragCardFrame = CGRect.zero
     private var dragID: UUID?
 
@@ -93,7 +104,9 @@ final class ShelfController: NSObject {
         installMonitors()
         observeScroll(in: hosting)
         observers = [model.history.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { self?.updateScrollState() }
+            DispatchQueue.main.async { self?.updateScrollState(); self?.markSnapshotStale() }
+        }, model.objectWillChange.sink { [weak self] _ in
+            DispatchQueue.main.async { self?.markSnapshotStale() }
         }]
         onVisibilityChange?(true)
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.duration(0.9)) { [weak self, weak panel] in
@@ -105,8 +118,27 @@ final class ShelfController: NSObject {
     /// Shelf keluar dari ikon menu bar (Genie terbalik). Potret diambil dari jendela asli lewat
     /// ScreenCaptureKit (bukan `cacheDisplay`, yang menumpuk semua kartu SwiftUI di satu tempat).
     /// Selama potret diambil, jendela "diparkir" dengan hanya 1 pt tersisa di tepi bawah layar.
+    private func signature(frame: CGRect) -> String {
+        let ids = model.history.entries.map { $0.id.uuidString }.joined(separator: ",")
+        let minute = Int(Date().timeIntervalSince1970 / 60)
+        let appearance = NSApp.effectiveAppearance.name.rawValue
+        return "\(ids)|\(minute)|\(appearance)|\(Int(frame.width))x\(Int(frame.height))"
+    }
+
     private func openWithGenie(_ panel: MenuPanel, frame: CGRect) {
         guard #available(macOS 14, *) else { return openWithGenieLegacy(panel, frame: frame) }
+        // Isi sama dengan penutupan terakhir: mulai Genie sekarang juga (tanpa menunggu potret baru).
+        if let cached = lastClosed, cached.signature == signature(frame: frame),
+           let source = CGImageSourceCreateWithData(cached.png as CFData, nil),
+           let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+            panel.ignoresMouseEvents = true
+            panel.alphaValue = 0.01
+            panel.makeKeyAndOrderFront(nil)
+            settledSnapshot = image
+            snapshotIsFresh = true
+            startOpenGenie(panel, frame: frame, snapshot: image)
+            return
+        }
         panel.ignoresMouseEvents = true
         panel.hasShadow = false
         let bottom = (NSScreen.screens.first { $0.frame.intersects(frame) } ?? NSScreen.main)?.frame.minY ?? 0
@@ -115,13 +147,16 @@ final class ShelfController: NSObject {
         panel.alphaValue = 1
         panel.setFrame(parked, display: false)
         panel.makeKeyAndOrderFront(nil)
-        let delay: TimeInterval = model.history.entries.isEmpty ? 0.02 : 0.12
+        let delay: TimeInterval = model.history.entries.isEmpty ? 0.02 : 0.08
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak panel] in
             guard let self, let panel, self.shelf === panel else { return }
             let windowID = CGWindowID(panel.windowNumber)
             let scale = panel.backingScaleFactor
             Task { @MainActor [weak self, weak panel] in
+                let captureStart = CACurrentMediaTime()
                 let snapshot = await ShelfController.captureWindow(windowID, size: frame.size, scale: scale)
+                Logger(subsystem: "com.redactsnap.app", category: "genie")
+                    .notice("snapshot(ScreenCaptureKit) ms=\(Int((CACurrentMediaTime() - captureStart) * 1000), privacy: .public)")
                 guard let self, let panel, self.shelf === panel else { return }
                 panel.setFrame(frame, display: false)
                 panel.alphaValue = 0.01
@@ -134,15 +169,28 @@ final class ShelfController: NSObject {
                     try? data.write(to: URL(fileURLWithPath: path))
                 }
                 #endif
-                self.genie.run(snapshot, source: frame, target: GenieGeometry.destination(statusItemFrame: self.anchor()),
-                               reversed: true, keepsOverlay: true) {}
-                // Jendela asli mulai muncul sebelum Genie selesai (±75% durasi): gerak mengalir ke jendela
-                // tanpa jeda, dan potret dipegang di bawahnya sampai jendela asli penuh.
-                DispatchQueue.main.asyncAfter(deadline: .now() + Motion.duration(0.36 * 0.75)) { [weak self, weak panel] in
-                    guard let self, let panel, self.shelf === panel else { return }
-                    self.reveal(panel, crossfade: true)
-                }
+                self.settledSnapshot = snapshot
+                self.snapshotIsFresh = true
+                self.startOpenGenie(panel, frame: frame, snapshot: snapshot)
             }
+        }
+    }
+
+    /// Pemanasan ScreenCaptureKit (panggilan pertama ±365 ms vs ±95 ms berikutnya). Hanya bila izin sudah ada,
+    /// supaya tidak memicu dialog izin.
+    static func warmUpCapture() {
+        guard #available(macOS 14, *), CGPreflightScreenCaptureAccess() else { return }
+        Task.detached(priority: .utility) { _ = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) }
+    }
+
+    private func startOpenGenie(_ panel: MenuPanel, frame: CGRect, snapshot: CGImage) {
+        genie.run(snapshot, source: frame, target: GenieGeometry.destination(statusItemFrame: anchor()),
+                  reversed: true, keepsOverlay: true) {}
+        // Jendela asli mulai muncul sebelum Genie selesai (±75% durasi): gerak mengalir ke jendela
+        // tanpa jeda, dan potret dipegang di bawahnya sampai jendela asli penuh.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.duration(0.36 * 0.75)) { [weak self, weak panel] in
+            guard let self, let panel, self.shelf === panel else { return }
+            self.reveal(panel, crossfade: true)
         }
     }
 
@@ -214,8 +262,31 @@ final class ShelfController: NSObject {
     func hide(animated: Bool = true) {
         guard let panel = shelf else { return }
         // Potret sebelum isi dilepas; tidak perlu bila shelf sedang tersembunyi karena drag.
-        let closingSnapshot = animated && !Motion.isReduced && !isCollapsed && panel.alphaValue > 0.99
-            ? panel.snapshot(ofScreenRect: panel.frame, cornerRadius: MenuPanelBackground.cornerRadius) : nil
+        let wantsSnapshot = animated && !Motion.isReduced && !isCollapsed && panel.alphaValue > 0.99
+        let closingSnapshot: CGImage?
+        if wantsSnapshot, snapshotIsFresh, let cached = settledSnapshot {
+            closingSnapshot = cached     // tanpa pekerjaan di main thread
+        } else if wantsSnapshot {
+            closingSnapshot = panel.snapshot(ofScreenRect: panel.frame, cornerRadius: MenuPanelBackground.cornerRadius)
+        } else {
+            closingSnapshot = nil
+        }
+        refreshTask?.cancel(); refreshTask = nil
+        if snapshotIsFresh, let cached = settledSnapshot {
+            let sign = signature(frame: panel.frame)
+            Task { @MainActor [weak self] in
+                let png: Data? = await Task.detached(priority: .utility) {
+                    let data = NSMutableData()
+                    guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else { return nil }
+                    CGImageDestinationAddImage(destination, cached, nil)
+                    return CGImageDestinationFinalize(destination) ? data as Data : nil
+                }.value
+                if let png { self?.lastClosed = (png, sign) }
+            }
+        } else {
+            lastClosed = nil
+        }
+        settledSnapshot = nil; snapshotIsFresh = false
         let closingFrame = panel.frame
         shelf = nil
         observers = []
@@ -468,7 +539,25 @@ final class ShelfController: NSObject {
         }
     }
 
+    /// Isi shelf berubah: potret lama tidak dipakai lagi; potret baru diambil setelah tenang 0,3 dtk.
+    private func markSnapshotStale() {
+        snapshotIsFresh = false
+        refreshTask?.cancel()
+        guard #available(macOS 14, *), !Motion.isReduced else { return }
+        refreshTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled, let self, let panel = self.shelf, panel.alphaValue > 0.99,
+                  !self.isDragging, !self.isCollapsed else { return }
+            let frame = panel.frame
+            let image = await Self.captureWindow(CGWindowID(panel.windowNumber), size: frame.size, scale: panel.backingScaleFactor)
+            guard !Task.isCancelled, self.shelf === panel, let image else { return }
+            self.settledSnapshot = image
+            self.snapshotIsFresh = true
+        }
+    }
+
     private func updateScrollState() {
+        markSnapshotStale()
         guard let scrollView, let document = scrollView.documentView else { return }
         let clip = scrollView.contentView.bounds
         model.canScrollLeft = clip.minX > 4
@@ -489,7 +578,13 @@ final class ShelfController: NSObject {
         dragID = id
         dragCardFrame = frame
         // Seluruh shelf yang di-Genie ke ikon menu bar (arah vertikal, bentuk corong paling mulus).
-        dragSnapshot = Motion.isReduced ? nil : shelf.flatMap { $0.snapshot(ofScreenRect: $0.frame, cornerRadius: MenuPanelBackground.cornerRadius) }
+        if Motion.isReduced {
+            dragSnapshot = nil
+        } else if snapshotIsFresh, let cached = settledSnapshot {
+            dragSnapshot = cached
+        } else {
+            dragSnapshot = shelf.flatMap { $0.snapshot(ofScreenRect: $0.frame, cornerRadius: MenuPanelBackground.cornerRadius) }
+        }
         model.setDragging(id)
     }
 
@@ -553,6 +648,11 @@ final class ShelfController: NSObject {
 extension NSPanel {
     /// Potret sebagian isi jendela (area layar `rect`) dengan sudut membulat, untuk Genie.
     func snapshot(ofScreenRect rect: CGRect, cornerRadius: CGFloat) -> CGImage? {
+        let start = CACurrentMediaTime()
+        defer {
+            Logger(subsystem: "com.redactsnap.app", category: "genie")
+                .notice("snapshot(cacheDisplay) ms=\(Int((CACurrentMediaTime() - start) * 1000), privacy: .public)")
+        }
         guard let view = contentView else { return nil }
         let local = view.convert(convertFromScreen(rect), from: nil)
         guard let bitmap = view.bitmapImageRepForCachingDisplay(in: local) else { return nil }

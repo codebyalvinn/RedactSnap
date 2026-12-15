@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.hotKeyManager = hotKeyManager
         warmUp.start()
+        ShelfController.warmUpCapture()
         DragFileStore().cleanUp()
         history.start()
 
