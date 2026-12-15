@@ -36,6 +36,10 @@ final class StatusItemController: NSObject {
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePanel)
         statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
+        if let button = statusItem.button {
+            button.addTrackingArea(NSTrackingArea(rect: button.bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                                  owner: self, userInfo: nil))
+        }
         installPermissionDot()
 
         // Setiap aksi menutup shelf dulu, supaya tidak ikut tertangkap atau menutupi jendela baru.
@@ -68,6 +72,9 @@ final class StatusItemController: NSObject {
         shelfController = controller
         refreshModel()
     }
+
+    /// Haptic trackpad saat kursor masuk ke ikon menu bar.
+    @objc func mouseEntered(_ event: NSEvent) { Haptics.tick() }
 
     func setNeedsPermission(_ needsPermission: Bool) {
         permissionDot.isHidden = !needsPermission

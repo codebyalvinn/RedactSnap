@@ -24,6 +24,10 @@ final class EditorDocument: ObservableObject {
     @Published var penColor = AnnotationPalette.defaultPen
     @Published var markerColor = AnnotationPalette.defaultMarker
     @Published var selection: EditorItemID?
+    /// Pengali ukuran per alat (slider), terhadap ukuran default yang mengikuti ukuran gambar.
+    @Published var penSize = 1.0
+    @Published var markerSize = 1.0
+    @Published var privacySize = 1.0
     enum TextLoad { case idle, loading, ready, empty, failed }
     @Published private(set) var textLoad = TextLoad.idle
     /// Kata yang boleh disalin, dalam piksel hasil crop (OCR dijalankan pada gambar yang sudah tersensor).
@@ -126,6 +130,50 @@ final class EditorDocument: ObservableObject {
 
     // MARK: Item buatan pengguna
 
+    /// Lebar goresan alat (piksel sumber) = default × pengali slider.
+    func width(for tool: EditorTool) -> CGFloat {
+        let side = min(state.imageSize.width, state.imageSize.height)
+        switch tool {
+        case .privacy: return EditorLimits.privacyWidth(shortSide: side) * privacySize
+        case .marker: return EditorLimits.markerWidth(shortSide: side) * markerSize
+        default: return EditorLimits.penWidth(shortSide: side) * penSize
+        }
+    }
+
+    /// Pengali ukuran yang ditampilkan slider: item terpilih bila ada goresan, selain itu alat aktif.
+    var sizeValue: Double {
+        get {
+            if let item = selection, let width = state.strokeWidth(of: item) {
+                let side = min(state.imageSize.width, state.imageSize.height)
+                let base: CGFloat
+                switch item {
+                case .privacy: base = EditorLimits.privacyWidth(shortSide: side)
+                case .annotation:
+                    if case .marker? = state.annotations.first(where: { if case .annotation(let id) = item { return $0.id == id }; return false })?.kind {
+                        base = EditorLimits.markerWidth(shortSide: side)
+                    } else { base = EditorLimits.penWidth(shortSide: side) }
+                case .redaction: base = 1
+                }
+                return Double(width / max(base, 1))
+            }
+            switch tool { case .privacy: return privacySize; case .marker: return markerSize; default: return penSize }
+        }
+        set {
+            let value = min(max(newValue, EditorLimits.sizeRange.lowerBound), EditorLimits.sizeRange.upperBound)
+            switch tool { case .privacy: privacySize = value; case .marker: markerSize = value; case .pen: penSize = value; default: break }
+            if let item = selection, state.strokeWidth(of: item) != nil {
+                let side = min(state.imageSize.width, state.imageSize.height)
+                let base: CGFloat
+                switch item {
+                case .privacy: base = EditorLimits.privacyWidth(shortSide: side)
+                default: base = tool == .marker ? EditorLimits.markerWidth(shortSide: side) : EditorLimits.penWidth(shortSide: side)
+                }
+                updateDrag(state.settingStrokeWidth(item, to: base * CGFloat(value)))
+            }
+            objectWillChange.send()
+        }
+    }
+
     private func reject() { show(message: "Item limit reached (\(EditorLimits.maxItems))", for: 2) }
 
     private var shortSide: CGFloat { min(state.imageSize.width, state.imageSize.height) }
@@ -140,7 +188,7 @@ final class EditorDocument: ObservableObject {
     }
 
     func addPrivacyStroke(_ points: [CGPoint]) {
-        guard let result = state.addingPrivacyStroke(points, width: EditorLimits.privacyWidth(shortSide: shortSide)) else {
+        guard let result = state.addingPrivacyStroke(points, width: width(for: .privacy)) else {
             if state.isAtItemLimit { reject() }
             return
         }
@@ -149,8 +197,8 @@ final class EditorDocument: ObservableObject {
 
     func addStroke(_ points: [CGPoint], marker: Bool) {
         let kind: AnnotationKind = marker
-            ? .marker(points: points, width: EditorLimits.markerWidth(shortSide: shortSide))
-            : .pen(points: points, width: EditorLimits.penWidth(shortSide: shortSide))
+            ? .marker(points: points, width: width(for: .marker))
+            : .pen(points: points, width: width(for: .pen))
         guard let result = state.addingAnnotation(kind, colorIndex: marker ? markerColor : penColor) else {
             if state.isAtItemLimit { reject() }
             return

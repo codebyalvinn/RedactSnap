@@ -1,4 +1,5 @@
 import AppKit
+import ScreenCaptureKit
 import Combine
 import SwiftUI
 
@@ -62,7 +63,6 @@ final class ShelfController: NSObject {
 
     func show() {
         guard shelf == nil else { return }
-        Haptics.tick()
         // Penutupan sebelumnya yang masih berjalan dituntaskan dulu.
         genie.cancel()
         runCloseFinish()
@@ -96,25 +96,88 @@ final class ShelfController: NSObject {
             DispatchQueue.main.async { self?.updateScrollState() }
         }]
         onVisibilityChange?(true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.duration(0.9)) { [weak self, weak panel] in
+            guard let self, self.shelf === panel else { return }
+            self.model.animatesEntries = true
+        }
     }
 
-    /// Shelf keluar dari ikon menu bar (Genie terbalik). Jendela dirender dulu dengan alpha 0 supaya
-    /// kartu sempat memuat thumbnail sebelum dipotret.
+    /// Shelf keluar dari ikon menu bar (Genie terbalik). Potret diambil dari jendela asli lewat
+    /// ScreenCaptureKit (bukan `cacheDisplay`, yang menumpuk semua kartu SwiftUI di satu tempat).
+    /// Selama potret diambil, jendela "diparkir" dengan hanya 1 pt tersisa di tepi bawah layar.
     private func openWithGenie(_ panel: MenuPanel, frame: CGRect) {
+        guard #available(macOS 14, *) else { return openWithGenieLegacy(panel, frame: frame) }
         panel.ignoresMouseEvents = true
+        panel.hasShadow = false
+        let bottom = (NSScreen.screens.first { $0.frame.intersects(frame) } ?? NSScreen.main)?.frame.minY ?? 0
+        var parked = frame
+        parked.origin.y = bottom - frame.height + 1
+        panel.alphaValue = 1
+        panel.setFrame(parked, display: false)
         panel.makeKeyAndOrderFront(nil)
         let delay: TimeInterval = model.history.entries.isEmpty ? 0.02 : 0.12
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak panel] in
             guard let self, let panel, self.shelf === panel else { return }
-            guard let snapshot = panel.snapshot(ofScreenRect: frame, cornerRadius: MenuPanelBackground.cornerRadius) else {
-                return self.reveal(panel, crossfade: false)
-            }
-            self.genie.run(snapshot, source: frame, target: GenieGeometry.destination(statusItemFrame: self.anchor()),
-                           reversed: true, keepsOverlay: true) { [weak self, weak panel] in
-                guard let self, let panel else { return }
-                self.reveal(panel, crossfade: true)
+            let windowID = CGWindowID(panel.windowNumber)
+            let scale = panel.backingScaleFactor
+            Task { @MainActor [weak self, weak panel] in
+                let snapshot = await ShelfController.captureWindow(windowID, size: frame.size, scale: scale)
+                guard let self, let panel, self.shelf === panel else { return }
+                panel.setFrame(frame, display: false)
+                panel.alphaValue = 0.01
+                panel.hasShadow = true
+                panel.invalidateShadow()
+                guard let snapshot else { return self.reveal(panel, crossfade: false) }
+                #if DEBUG
+                if let path = ProcessInfo.processInfo.environment["RS_DUMP_SNAPSHOT"],
+                   let data = NSBitmapImageRep(cgImage: snapshot).representation(using: .png, properties: [:]) {
+                    try? data.write(to: URL(fileURLWithPath: path))
+                }
+                #endif
+                self.genie.run(snapshot, source: frame, target: GenieGeometry.destination(statusItemFrame: self.anchor()),
+                               reversed: true, keepsOverlay: true) {}
+                // Jendela asli mulai muncul sebelum Genie selesai (±75% durasi): gerak mengalir ke jendela
+                // tanpa jeda, dan potret dipegang di bawahnya sampai jendela asli penuh.
+                DispatchQueue.main.asyncAfter(deadline: .now() + Motion.duration(0.36 * 0.75)) { [weak self, weak panel] in
+                    guard let self, let panel, self.shelf === panel else { return }
+                    self.reveal(panel, crossfade: true)
+                }
             }
         }
+    }
+
+    @available(macOS 14, *)
+    private static func captureWindow(_ id: CGWindowID, size: CGSize, scale: CGFloat) async -> CGImage? {
+        do {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+            guard let window = content.windows.first(where: { $0.windowID == id }) else { NSLog("RS genie: window not found"); return nil }
+            return try await capture(window, size: size, scale: scale)
+        } catch {
+            NSLog("RS genie: capture error \(error)")
+            return nil
+        }
+    }
+
+    @available(macOS 14, *)
+    private static func capture(_ window: SCWindow, size: CGSize, scale: CGFloat) async throws -> CGImage? {
+        let configuration = SCStreamConfiguration()
+        configuration.width = Int(size.width * scale)
+        configuration.height = Int(size.height * scale)
+        configuration.showsCursor = false
+        configuration.scalesToFit = true
+        if #available(macOS 14.2, *) { configuration.ignoreShadowsSingleWindow = true }
+        let filter = SCContentFilter(desktopIndependentWindow: window)
+        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+    }
+
+    /// macOS 13: tanpa ScreenCaptureKit untuk jendela tunggal; shelf muncul dengan fade biasa.
+    private func openWithGenieLegacy(_ panel: MenuPanel, frame: CGRect) {
+        panel.alphaValue = 0
+        panel.makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Motion.duration(0.16)
+            panel.animator().alphaValue = 1
+        } completionHandler: { panel.invalidateShadow() }
     }
 
     /// Jendela asli muncul cepat di bawah potret Genie, lalu potretnya dipudarkan pelan: tanpa lompatan
@@ -128,10 +191,16 @@ final class ShelfController: NSObject {
             return
         }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = Motion.duration(0.06)
+            context.duration = Motion.duration(0.26)
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             panel.animator().alphaValue = 1
-        } completionHandler: { panel.invalidateShadow() }
-        genie.fadeOut(duration: Motion.duration(0.24))
+        } completionHandler: { [weak self, weak panel] in
+            MainActor.assumeIsolated {
+                guard let self, let panel, self.shelf === panel else { return }
+                panel.invalidateShadow()
+                self.genie.cancel()   // potret dilepas setelah jendela asli penuh
+            }
+        }
     }
 
     private var closeFinish: (() -> Void)?

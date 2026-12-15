@@ -8,6 +8,12 @@ struct EditorOptionsBar: View {
         document.tool == .box || { if case .redaction = document.selection { return true } else { return false } }()
     }
 
+    private var showsSize: Bool {
+        if document.tool == .pen || document.tool == .marker || document.tool == .privacy { return true }
+        if let item = document.selection, document.state.strokeWidth(of: item) != nil { return true }
+        return false
+    }
+
     private var showsColors: Bool {
         if document.tool == .pen || document.tool == .marker { return true }
         if case .annotation = document.selection { return true }
@@ -19,6 +25,7 @@ struct EditorOptionsBar: View {
             Spacer().frame(width: 72)
             content
             Spacer(minLength: 0)
+            if showsSize { sizeSlider }
             if document.selection != nil {
                 Button("Delete") { document.deleteSelection() }
                     .buttonStyle(CapsuleButtonStyle())
@@ -59,6 +66,19 @@ struct EditorOptionsBar: View {
         } else {
             Text("Click a box to toggle blur · drag your own items to move them").foregroundColor(.secondary)
         }
+    }
+
+    private var sizeSlider: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "circle.fill").font(.system(size: 5)).foregroundColor(.secondary)
+            Slider(value: Binding(get: { document.sizeValue }, set: { document.sizeValue = $0 }),
+                   in: EditorLimits.sizeRange,
+                   onEditingChanged: { editing in if editing { document.beginDrag() } else { document.endDrag() } })
+                .frame(width: 130)
+                .accessibilityLabel("Stroke size")
+            Image(systemName: "circle.fill").font(.system(size: 12)).foregroundColor(.secondary)
+        }
+        .help("Stroke size")
     }
 
     private var textHint: String {

@@ -65,7 +65,7 @@ struct ShelfView: View {
                             }
                             .frame(width: ShelfCardView.size.width, height: ShelfCardView.size.height)
                             .id(entry.id)
-                                .transition(Motion.isReduced ? .opacity
+                                .transition(!model.animatesEntries ? .identity : Motion.isReduced ? .opacity
                                     : .asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.92)),
                                                   removal: .opacity.combined(with: .scale(scale: 0.9))))
                         }
@@ -74,9 +74,8 @@ struct ShelfView: View {
                 }
                 .frame(height: ShelfCardView.size.height + 16)
                 .coordinateSpace(name: "shelfViewport")
-                .animation(Motion.spring, value: history.entries)
+                .animation(model.animatesEntries ? Motion.spring : nil, value: history.entries)
                 .onChange(of: model.selectedID) { id in
-                    if id != nil { Haptics.select() }
                     guard let id else { return }
                     withAnimation(Motion.fade) { proxy.scrollTo(id, anchor: .center) }
                 }

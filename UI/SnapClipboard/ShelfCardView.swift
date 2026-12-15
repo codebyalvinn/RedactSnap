@@ -51,7 +51,10 @@ struct ShelfCardView: View {
         .opacity(isDragging ? 0.4 : 1)
         .animation(Motion.spring, value: isHovered)
         .animation(Motion.fade, value: isSelected)
-        .onHover { inside in withAnimation(Motion.fade) { isHovered = inside } }
+        .onHover { inside in
+            if inside, curve.isInteractive, !isDragging { Haptics.tick() }
+            withAnimation(Motion.fade) { isHovered = inside }
+        }
         .task(id: entry.id) { card = await model.history.card(for: entry.id) }
         .onDisappear { card = nil }
         .accessibilityElement(children: .ignore)
@@ -172,6 +175,7 @@ struct ShelfCardView: View {
                 .background(Circle().fill(Color.black.opacity(0.62)))
         }
         .buttonStyle(.plain)
+        .onHover { inside in if inside, enabled { Haptics.tick() } }
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.45)
         .help(label)

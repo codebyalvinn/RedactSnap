@@ -179,6 +179,15 @@ final class EditorToolsTests: XCTestCase {
 
     // MARK: Goresan
 
+    func testStrokeWidthCanBeChangedForSelectedItem() throws {
+        let added = try XCTUnwrap(EditorState(imageSize: CGSize(width: 200, height: 100))
+            .addingPrivacyStroke([CGPoint(x: 10, y: 10), CGPoint(x: 90, y: 10)], width: 20))
+        XCTAssertEqual(added.state.strokeWidth(of: added.item), 20)
+        XCTAssertEqual(added.state.settingStrokeWidth(added.item, to: 50).strokeWidth(of: added.item), 50)
+        let pen = try XCTUnwrap(added.state.addingAnnotation(.pen(points: [CGPoint(x: 5, y: 5)], width: 4), colorIndex: 1))
+        XCTAssertEqual(pen.state.settingStrokeWidth(pen.item, to: 9).strokeWidth(of: pen.item), 9)
+    }
+
     func testThinningKeepsEndpointsAndDropsClosePoints() {
         let thin = StrokePath.thinned([CGPoint(x: 0, y: 0), CGPoint(x: 0.5, y: 0), CGPoint(x: 10, y: 0), CGPoint(x: 10.2, y: 0)], minimumDistance: 2)
         XCTAssertEqual(thin.first, CGPoint(x: 0, y: 0))
@@ -187,9 +196,9 @@ final class EditorToolsTests: XCTestCase {
     }
 
     func testDefaultSizesFollowImageNotZoom() {
-        XCTAssertEqual(EditorLimits.penWidth(shortSide: 220), 3)
-        XCTAssertEqual(EditorLimits.penWidth(shortSide: 2200), 10)
-        XCTAssertEqual(EditorLimits.privacyWidth(shortSide: 300), 24)
+        XCTAssertEqual(EditorLimits.penWidth(shortSide: 220), 4)
+        XCTAssertEqual(EditorLimits.penWidth(shortSide: 1500), 10)
+        XCTAssertEqual(EditorLimits.privacyWidth(shortSide: 300), 28)
         XCTAssertGreaterThan(EditorLimits.markerWidth(shortSide: 4500), EditorLimits.penWidth(shortSide: 4500))
     }
 

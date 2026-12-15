@@ -170,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 showStatus(.preparing)
                 await warmUp.wait()
             }
+            SnapSound.prepare()   // dekode saat OCR berjalan, supaya bunyi tanpa jeda
             let result = try await Task.detached(priority: .userInitiated) {
                 try await RedactionPipeline.redact(image, scale: request.scale)
             }.value

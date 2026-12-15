@@ -124,5 +124,37 @@ extension EditorState {
         return (next, .annotation(annotation.id))
     }
 
+    /// Lebar goresan (pena, marker, pena privasi) item terpilih, atau nil bila bukan goresan.
+    func strokeWidth(of item: EditorItemID) -> CGFloat? {
+        switch item {
+        case .privacy(let id): return privacyStrokes.first { $0.id == id }?.width
+        case .annotation(let id):
+            guard let annotation = annotations.first(where: { $0.id == id }) else { return nil }
+            switch annotation.kind {
+            case .pen(_, let width), .marker(_, let width): return width
+            default: return nil
+            }
+        case .redaction: return nil
+        }
+    }
+
+    func settingStrokeWidth(_ item: EditorItemID, to width: CGFloat) -> EditorState {
+        var next = self
+        switch item {
+        case .privacy(let id):
+            if let i = next.privacyStrokes.firstIndex(where: { $0.id == id }) { next.privacyStrokes[i].width = width }
+        case .annotation(let id):
+            if let i = next.annotations.firstIndex(where: { $0.id == id }) {
+                switch next.annotations[i].kind {
+                case .pen(let points, _): next.annotations[i].kind = .pen(points: points, width: width)
+                case .marker(let points, _): next.annotations[i].kind = .marker(points: points, width: width)
+                default: break
+                }
+            }
+        case .redaction: break
+        }
+        return next
+    }
+
     var isAtItemLimit: Bool { itemCount >= EditorLimits.maxItems }
 }

@@ -20,9 +20,11 @@ enum EditorLimits {
     }
 
     /// Ukuran default mengikuti sisi pendek gambar, bukan zoom jendela.
-    static func penWidth(shortSide: CGFloat) -> CGFloat { max(3, shortSide / 220) }
-    static func markerWidth(shortSide: CGFloat) -> CGFloat { max(14, shortSide / 45) }
-    static func privacyWidth(shortSide: CGFloat) -> CGFloat { max(24, shortSide / 30) }
+    static func penWidth(shortSide: CGFloat) -> CGFloat { max(4, shortSide / 150) }
+    static func markerWidth(shortSide: CGFloat) -> CGFloat { max(18, shortSide / 35) }
+    static func privacyWidth(shortSide: CGFloat) -> CGFloat { max(28, shortSide / 24) }
+    /// Pengali ukuran dari slider (0,5×–4×) terhadap ukuran default.
+    static let sizeRange: ClosedRange<Double> = 0.5...4
     static let minRedactionSide: CGFloat = 6
     static let markerAlpha: CGFloat = 0.35
 

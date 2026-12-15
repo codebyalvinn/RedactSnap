@@ -220,7 +220,7 @@ final class EditorCanvasView: NSView {
         } else if !draftPoints.isEmpty {
             switch document.tool {
             case .privacy:
-                let width = EditorLimits.privacyWidth(shortSide: min(document.imageSize.width, document.imageSize.height))
+                let width = document.width(for: .privacy)
                 draftLayer.path = StrokePath.path(draftPoints.map { local($0, display: display, visible: visible) })
                 draftLayer.fillColor = nil
                 draftLayer.strokeColor = NSColor.white.cgColor
@@ -230,9 +230,8 @@ final class EditorCanvasView: NSView {
                 draftLayer.isHidden = false
             case .pen, .marker:
                 let marker = document.tool == .marker
-                let side = min(document.imageSize.width, document.imageSize.height)
                 style(draftLayer, points: draftPoints,
-                      width: marker ? EditorLimits.markerWidth(shortSide: side) : EditorLimits.penWidth(shortSide: side),
+                      width: document.width(for: marker ? .marker : .pen),
                       colorIndex: marker ? document.markerColor : document.penColor, marker: marker, f: f, display: display, visible: visible)
                 draftLayer.isHidden = false
             default: break

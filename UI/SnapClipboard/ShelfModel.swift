@@ -24,6 +24,9 @@ final class ShelfModel: ObservableObject {
     private let loginItem: LoginItemControlling
 
     @Published var selectedID: UUID?
+    /// Animasi masuk/keluar kartu aktif hanya setelah shelf selesai terbuka; saat dibuka, kartu langsung
+    /// di tempat supaya potret Genie sama dengan jendela asli.
+    @Published var animatesEntries = false
     @Published private(set) var copiedID: UUID?
     @Published private(set) var draggingID: UUID?
     @Published private(set) var showUndoToast = false
@@ -105,7 +108,6 @@ final class ShelfModel: ObservableObject {
 
     func copy(_ id: UUID) {
         guard history.copy(id) else { return }
-        Haptics.tick()
         selectedID = id
         copiedID = id
         copyTask?.cancel()
@@ -161,6 +163,7 @@ final class ShelfModel: ObservableObject {
         copyTask?.cancel()
         undoTask?.cancel()
         selectedID = nil
+        animatesEntries = false
         copiedID = nil
         draggingID = nil
         showUndoToast = false
