@@ -3,11 +3,9 @@ import SwiftUI
 /// Snap Shelf: deretan kartu horizontal di dalam jendela kaca, dengan tombol `menu ›`.
 struct ShelfView: View {
     static let width: CGFloat = 540
-    static let edgeFade: CGFloat = 110
 
     @ObservedObject var model: ShelfModel
     @ObservedObject var history: SnapHistory
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     init(model: ShelfModel) {
         self.model = model
@@ -20,7 +18,7 @@ struct ShelfView: View {
             content
         }
         .padding(.top, 14)
-        .padding(.bottom, 16)
+        .padding(.bottom, 10)
         .frame(width: Self.width)
         .background(MenuPanelBackground())
         .onChange(of: history.entries) { _ in model.reconcileSelection() }
@@ -60,8 +58,13 @@ struct ShelfView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 14) {
                         ForEach(history.entries) { entry in
-                            ShelfCardView(entry: entry, model: model)
-                                .id(entry.id)
+                            GeometryReader { proxy in
+                                ShelfCardView(entry: entry, model: model,
+                                              curve: ShelfCurve(cardMidX: proxy.frame(in: .named("shelfViewport")).midX,
+                                                                viewportWidth: Self.width))
+                            }
+                            .frame(width: ShelfCardView.size.width, height: ShelfCardView.size.height)
+                            .id(entry.id)
                                 .transition(Motion.isReduced ? .opacity
                                     : .asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.92)),
                                                   removal: .opacity.combined(with: .scale(scale: 0.9))))
@@ -69,10 +72,9 @@ struct ShelfView: View {
                     }
                     .padding(.horizontal, 16)
                 }
-                .frame(height: ShelfCardView.size.height + 4)
+                .frame(height: ShelfCardView.size.height + 16)
+                .coordinateSpace(name: "shelfViewport")
                 .animation(Motion.spring, value: history.entries)
-                .overlay(alignment: .leading) { fade(.leading, visible: model.canScrollLeft) }
-                .overlay(alignment: .trailing) { fade(.trailing, visible: model.canScrollRight) }
                 .onChange(of: model.selectedID) { id in
                     guard let id else { return }
                     withAnimation(Motion.fade) { proxy.scrollTo(id, anchor: .center) }
@@ -92,29 +94,7 @@ struct ShelfView: View {
                 .foregroundColor(.secondary)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: ShelfCardView.size.height + 4)
-    }
-
-    /// Kabur di tepi yang masih punya isi; tidak menangkap klik.
-    private func fade(_ edge: HorizontalEdge, visible: Bool) -> some View {
-        let leading = edge == .leading
-        return Group {
-            if reduceTransparency || AccessibilityOverrides.reduceTransparency {
-                LinearGradient(colors: [Color(nsColor: .windowBackgroundColor).opacity(0),
-                                        Color(nsColor: .windowBackgroundColor)],
-                               startPoint: leading ? .trailing : .leading, endPoint: leading ? .leading : .trailing)
-            } else {
-                VisualEffectView(material: .hudWindow, cornerRadius: 0, blendingMode: .withinWindow)
-                    .mask(LinearGradient(colors: [.clear, .black.opacity(0.7)],
-                                         startPoint: leading ? .trailing : .leading,
-                                         endPoint: leading ? .leading : .trailing))
-            }
-        }
-        .frame(width: Self.edgeFade)
-        .opacity(visible ? 1 : 0)
-        .animation(Motion.fade, value: visible)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        .frame(height: ShelfCardView.size.height + 16)
     }
 }
 

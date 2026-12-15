@@ -354,7 +354,8 @@ final class ShelfController: NSObject {
         isCollapsed = false
         dragID = id
         dragCardFrame = frame
-        dragSnapshot = Motion.isReduced ? nil : shelf?.snapshot(ofScreenRect: frame, cornerRadius: 10)
+        // Seluruh shelf yang di-Genie ke ikon menu bar (arah vertikal, bentuk corong paling mulus).
+        dragSnapshot = Motion.isReduced ? nil : shelf.flatMap { $0.snapshot(ofScreenRect: $0.frame, cornerRadius: MenuPanelBackground.cornerRadius) }
         model.setDragging(id)
     }
 
@@ -376,7 +377,7 @@ final class ShelfController: NSObject {
         }
     }
 
-    /// Shelf dan flyout menyingkir supaya tidak menutupi target drop; kartu mengalir ke kursor.
+    /// Shelf dan flyout menyingkir supaya tidak menutupi target drop; shelf mengerut ke ikon menu bar.
     private func collapse(toward point: CGPoint) {
         isCollapsed = true
         for panel in [shelf, flyout, guide].compactMap({ $0 }) {
@@ -390,32 +391,28 @@ final class ShelfController: NSObject {
                 }
             }
         }
-        if let dragSnapshot {
-            genie.run(dragSnapshot, source: dragCardFrame, target: point, reversed: false) {}
+        if let dragSnapshot, let shelf {
+            genie.run(dragSnapshot, source: shelf.frame, target: GenieGeometry.destination(statusItemFrame: anchor()),
+                      reversed: false) {}
         }
     }
 
-    /// Genie terbalik: gambar mengalir dari titik lepas ke ikon menu bar, lalu shelf muncul lagi.
+    /// Drop gagal: shelf keluar lagi dari ikon menu bar lewat Genie terbalik.
     private func dropFailed(at point: CGPoint) {
         let id = dragID
-        let restore: (Bool) -> Void = { [weak self] returned in
+        let restore: () -> Void = { [weak self] in
             guard let self, let shelf = self.shelf else { return }
             self.isCollapsed = false
             shelf.ignoresMouseEvents = false
+            shelf.alphaValue = 1
             if let id { self.model.selectedID = id }
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = Motion.duration(0.16)
-                shelf.animator().alphaValue = 1
-            }
-            if returned { self.onReturnedToIcon?() }
         }
-        if let dragSnapshot, !Motion.isReduced {
-            let aspect = dragCardFrame.width / max(dragCardFrame.height, 1)
-            let source = GenieGeometry.dropRect(around: point, aspect: aspect)
-            let target = GenieGeometry.destination(statusItemFrame: anchor())
-            genie.run(dragSnapshot, source: source, target: target, reversed: false) { restore(true) }
+        if let dragSnapshot, !Motion.isReduced, let shelf {
+            onReturnedToIcon?()
+            genie.run(dragSnapshot, source: shelf.frame, target: GenieGeometry.destination(statusItemFrame: anchor()),
+                      reversed: true, completion: restore)
         } else {
-            restore(false)
+            restore()
         }
     }
 }

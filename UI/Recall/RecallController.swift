@@ -14,7 +14,14 @@ final class RecallController {
     private var isCollapsed = false
     private var localMonitor: Any?
 
+    /// Letak ikon menu bar (koordinat layar); tujuan Genie. `nil` = pakai kursor.
+    var iconFrame: () -> CGRect? = { nil }
+
     var isVisible: Bool { panel != nil }
+
+    private func genieTarget(fallback: CGPoint) -> CGPoint {
+        iconFrame().map(GenieGeometry.destination(statusItemFrame:)) ?? fallback
+    }
 
     init(history: SnapHistory) {
         self.history = history
@@ -147,7 +154,7 @@ final class RecallController {
             panel.ignoresMouseEvents = true
             panel.alphaValue = 0
             if let snapshot {
-                genie.run(snapshot, source: panel.frame, target: point, reversed: false) {}
+                genie.run(snapshot, source: panel.frame, target: genieTarget(fallback: point), reversed: false) {}
             }
         case .ended(let success):
             isDragging = false
@@ -162,7 +169,7 @@ final class RecallController {
                     self.hoverChanged(panel.frame.contains(NSEvent.mouseLocation))
                 }
                 if !Motion.isReduced, let snapshot = panel.snapshot(ofScreenRect: panel.frame, cornerRadius: HUDLayout.cornerRadius) {
-                    genie.run(snapshot, source: panel.frame, target: NSEvent.mouseLocation, reversed: true, completion: finish)
+                    genie.run(snapshot, source: panel.frame, target: genieTarget(fallback: NSEvent.mouseLocation), reversed: true, completion: finish)
                 } else {
                     finish()
                 }

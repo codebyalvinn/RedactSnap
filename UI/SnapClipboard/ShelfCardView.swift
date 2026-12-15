@@ -14,26 +14,26 @@ struct ShelfCardView: View {
     private var isCopied: Bool { model.copiedID == entry.id }
     private var isDragging: Bool { model.draggingID == entry.id }
 
+    /// Dihitung ShelfView dari posisi kartu di jendela.
+    var curve = ShelfCurve(cardMidX: 270, viewportWidth: 540)
+
     var body: some View {
         ZStack {
-            Color.white
-            if let card {
-                Image(decorative: card.thumbnail, scale: 1)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .frame(width: Self.size.width, height: Self.size.height)
-                    .clipped()
-                    .transition(.opacity)
-            }
+            curved
+                .rotation3DEffect(.degrees(Double(Motion.isReduced ? 0 : curve.angle)), axis: (x: 0, y: 1, z: 0),
+                                  anchor: curve.anchor, perspective: 0.3)
+                .scaleEffect(Motion.isReduced ? 1 : curve.scale)
+                .opacity(Motion.isReduced ? 1 : Double(curve.opacity))
+            // Lapisan mouse tidak ikut terdistorsi (NSView), jadi hanya aktif bila kartu cukup tegak.
             DragSourceView(
-                onClick: { _ in model.copy(entry.id) },
+                onClick: { _ in if curve.isInteractive { model.copy(entry.id) } },
                 onHover: { _ in },
-                dragContent: dragContent,
+                dragContent: { curve.isInteractive ? dragContent() : nil },
                 onDrag: { phase in model.onCardDrag(entry.id, phase) },
                 onBegan: { frame in model.onCardDragBegan(entry.id, frame) }
             )
             VStack {
-                if isHovered && !isDragging {
+                if isHovered && !isDragging && curve.isInteractive {
                     HStack(spacing: 6) {
                         Spacer()
                         cardButton("doc.on.doc", label: "Copy") { model.copy(entry.id) }
@@ -42,16 +42,11 @@ struct ShelfCardView: View {
                     .transition(.opacity)
                 }
                 Spacer()
-                label
             }
             .padding(8)
         }
         .frame(width: Self.size.width, height: Self.size.height)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .strokeBorder(isSelected ? Brand.blue : Color.primary.opacity(0.14), lineWidth: isSelected ? 2 : 1)
-            .allowsHitTesting(false))
-        .offset(y: isHovered && !Motion.isReduced ? -2 : 0)
+        .offset(y: isHovered && !Motion.isReduced && curve.isInteractive ? -2 : 0)
         .opacity(isDragging ? 0.4 : 1)
         .animation(Motion.spring, value: isHovered)
         .animation(Motion.fade, value: isSelected)
@@ -62,6 +57,76 @@ struct ShelfCardView: View {
         .accessibilityLabel(accessibilityText)
         .accessibilityHint("Copies this image to the clipboard")
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// Kabur progresif: salinan kabur di atas kartu, makin kuat ke sisi luar (tajam di sisi dalam),
+    /// sehingga kartu tampak melengkung menjauh dari penonton seperti layar gulir.
+    @ViewBuilder
+    private var curved: some View {
+        if Motion.isReduced || curve.blur < 0.2 {
+            visual
+        } else {
+            let outer: UnitPoint = curve.outerIsLeading ? .leading : .trailing
+            let inner: UnitPoint = curve.outerIsLeading ? .trailing : .leading
+            // Sisi dalam tetap tajam, sisi luar berganti ke salinan kabur (crossfade lewat dua mask komplementer).
+            ZStack {
+                visual.mask(blendMask(from: inner, to: outer, sharp: true))
+                visual.blur(radius: curve.blur, opaque: false)
+                    .mask(blendMask(from: inner, to: outer, sharp: false).padding(-30))
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func blendMask(from inner: UnitPoint, to outer: UnitPoint, sharp: Bool) -> some View {
+        LinearGradient(stops: [.init(color: sharp ? .black : .clear, location: 0.1),
+                               .init(color: sharp ? .clear : .black, location: 0.85)],
+                       startPoint: inner, endPoint: outer)
+    }
+
+    /// Foto, label, dan bingkai kaca. Bagian inilah yang dilengkungkan.
+    private var visual: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return ZStack {
+            Color.white
+            if let card {
+                Image(decorative: card.thumbnail, scale: 1)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: Self.size.width, height: Self.size.height)
+                    .clipped()
+                    .transition(.opacity)
+            }
+            // Kilap kaca di sudut kiri atas.
+            shape.fill(LinearGradient(colors: [.white.opacity(isSelected ? 0.30 : 0.14), .clear],
+                                      startPoint: .topLeading, endPoint: UnitPoint(x: 0.6, y: 0.6)))
+                .allowsHitTesting(false)
+            VStack {
+                Spacer()
+                label
+            }
+            .padding(8)
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(isSelected ? 0.7 : 0.35), lineWidth: 1).allowsHitTesting(false))
+        .overlay(glassFrame)
+        .shadow(color: Brand.blue.opacity(isSelected ? 0.30 : 0), radius: 10, y: 2)
+    }
+
+    /// Bingkai kaca semi-transparan di sekeliling kartu terpilih, menggantikan garis biru solid.
+    @ViewBuilder
+    private var glassFrame: some View {
+        if isSelected {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [.white.opacity(0.65), Brand.blue.opacity(0.28), .white.opacity(0.22)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3.5)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.white.opacity(0.06)))
+                .padding(-5)
+                .allowsHitTesting(false)
+                .transition(.opacity)
+        }
     }
 
     private var accessibilityText: String {

@@ -60,6 +60,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onEnterLicense: { [weak self] in self?.showLicenseWindow() }
         )
         recall = RecallController(history: history)
+        let iconFrame: () -> CGRect? = { [weak self] in self?.statusItemController?.iconFrame }
+        recall?.iconFrame = iconFrame
+        hud.iconFrame = iconFrame
         showLaunchToastIfNeeded()
     }
 

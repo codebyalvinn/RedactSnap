@@ -15,7 +15,14 @@ final class HUDPresenter {
     /// HUD disembunyikan karena gambarnya sedang dibawa ke luar.
     private var isCollapsed = false
 
+    /// Letak ikon menu bar (koordinat layar); tujuan Genie. `nil` = pakai kursor.
+    var iconFrame: () -> CGRect? = { nil }
+
     var isVisible: Bool { panel != nil }
+
+    private func genieTarget(fallback: CGPoint) -> CGPoint {
+        iconFrame().map(GenieGeometry.destination(statusItemFrame:)) ?? fallback
+    }
 
     /// `source`: area layar yang tadi diseleksi, asal transisi ke pratinjau.
     func show(_ model: HUDModel, flyingFrom source: CGRect? = nil) {
@@ -92,7 +99,7 @@ final class HUDPresenter {
         let snapshot = Motion.isReduced ? nil : panel.snapshot()
         panel.setHidden(true)
         if let snapshot {
-            genie.run(snapshot, source: panel.frame, target: point, reversed: false) {}
+            genie.run(snapshot, source: panel.frame, target: genieTarget(fallback: point), reversed: false) {}
         }
     }
 
@@ -105,7 +112,7 @@ final class HUDPresenter {
             self.hoverChanged(panel.frame.contains(NSEvent.mouseLocation))
         }
         if !Motion.isReduced, let snapshot = panel.snapshot() {
-            genie.run(snapshot, source: panel.frame, target: NSEvent.mouseLocation, reversed: true, completion: finish)
+            genie.run(snapshot, source: panel.frame, target: genieTarget(fallback: NSEvent.mouseLocation), reversed: true, completion: finish)
         } else {
             finish()
         }

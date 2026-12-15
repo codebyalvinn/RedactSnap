@@ -76,6 +76,9 @@ final class StatusItemController: NSObject {
     #if DEBUG
     func showShelfForPreview() {
         shelfController?.show()
+        if ProcessInfo.processInfo.environment["RS_PREVIEW_SELECT"] != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [model] in model.selectedID = model.ids.first }
+        }
     }
 
     func openFlyoutForPreview() {
