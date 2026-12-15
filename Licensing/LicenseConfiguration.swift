@@ -6,14 +6,23 @@ struct LicenseConfiguration {
     let organizationID: String
     let checkoutURL: URL
 
-    /// Debug memakai sandbox. Release sengaja kosong sampai nilai produksi diisi: build
-    /// jualan yang memakai sandbox bisa diaktifkan dengan pembelian uji yang gratis.
+    /// Debug memakai sandbox; Release memakai produksi (build jualan tidak boleh memakai sandbox,
+    /// karena key uji yang gratis bisa mengaktifkannya).
     static var current: LicenseConfiguration? {
         #if DEBUG
         return sandbox
         #else
-        return nil
+        return production
         #endif
+    }
+
+    static var production: LicenseConfiguration? {
+        guard let apiBase = URL(string: "https://api.polar.sh"),
+              let checkoutURL = URL(string: "https://buy.polar.sh/polar_cl_AgbkQiPqhvQhOnAIZLP9HMbtBb8Iyq4sPjWVD1PF41r")
+        else { return nil }
+        return LicenseConfiguration(apiBase: apiBase,
+                                    organizationID: "c4fea33b-61c2-405c-98db-8269146c9642",
+                                    checkoutURL: checkoutURL)
     }
 
     static var sandbox: LicenseConfiguration? {
