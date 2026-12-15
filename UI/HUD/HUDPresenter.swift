@@ -55,6 +55,7 @@ final class HUDPresenter {
         isCollapsed = false
         panel?.dismiss(animated: animated)
         panel = nil
+        MemoryRelief.trim(after: 1.5)
     }
 
     /// Redaksi baru dimulai: toggle lama yang masih dirender tidak boleh menimpa clipboard.

@@ -96,6 +96,7 @@ final class RecallController {
         let finish = {
             panel.orderOut(nil)
             panel.contentView = nil
+            MemoryRelief.trim()
         }
         guard animated else { return finish() }
         NSAnimationContext.runAnimationGroup { context in

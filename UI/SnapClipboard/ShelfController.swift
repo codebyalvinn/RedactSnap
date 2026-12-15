@@ -113,6 +113,7 @@ final class ShelfController: NSObject {
                 item.orderOut(nil)
                 item.contentView = nil
             }
+            MemoryRelief.trim()
         }
         onVisibilityChange?(false)
         guard animated else { return finish() }
