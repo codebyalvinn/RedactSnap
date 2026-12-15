@@ -6,7 +6,8 @@ Sumber kebenaran, urut prioritas:
 1. File ini (aturan + milestone)
 2. `docs/BLUEPRINT.md` (scope & UX v1.0)
 3. `docs/SHELF-SPEC.md` (Snap Shelf, Recall HUD, Genie drag; amandemen 2026-12-15)
-4. `.claude/skills/*/SKILL.md` (detail teknis wajib)
+4. `docs/EDITOR-SPEC.md` (Editor v1.1, H5S1–H5S6; amandemen v1.1 2026-12-15) — berlaku setelah tag `v1.0.0`
+5. `.claude/skills/*/SKILL.md` (detail teknis wajib)
 
 ---
 
@@ -27,6 +28,8 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 ### 1.2 Scope terkunci
 - Bangun **hanya** yang ada di `docs/BLUEPRINT.md` §1–§5 dan `docs/SHELF-SPEC.md`.
 - **Amandemen 2026-12-15 (disetujui alvin):** riwayat terenkripsi (Snap Clipboard → Snap Shelf), Recall HUD `⌥⌘X`, Open at Login (opt-in), toast launch pertama, dan Genie drag dari shelf **masuk scope v1.0**. Detail: `docs/SHELF-SPEC.md`.
+- **Amandemen v1.1 (disetujui alvin 2026-12-15):** setelah tag `v1.0.0`, **Editor** masuk scope: crop, sensor manual (Blur/Pixelate/Solid Bar), salin teks (tanpa teks tersensor), anotasi ringan (panah, kotak, highlight, teks, nomor langkah). Detail dan DoD: `docs/EDITOR-SPEC.md`. Pin to screen + color picker = stretch (H5S6, butuh persetujuan eksplisit). Snap Scroll = v1.2, hanya di `docs/BACKLOG.md`.
+- Larangan Pixelate/Solid Bar/anotasi di bawah **tetap berlaku untuk v1.0** dan dicabut hanya di dalam Editor v1.1 sesuai EDITOR-SPEC.md.
 - Dilarang: Pixelate/Solid Bar, onboarding multi-halaman, shortcut kustom, Settings window, simpan ke file selain riwayat terenkripsi, anotasi, mode capture lain, regex kustom, auto-update, telemetri (daftar lengkap di BLUEPRINT §6).
 - Ide di luar scope → tulis 1 baris di `docs/BACKLOG.md`, lalu lanjutkan pekerjaan. Jangan diimplementasikan, bahkan "sekalian".
 - Dilarang menambah dependensi SPM/CocoaPods/binary. v1.0 = **nol dependensi pihak ketiga** (hotkey via Carbon `RegisterEventHotKey`).
@@ -153,6 +156,15 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 - [ ] Smoke test di user macOS baru (atau VM macOS 13): unduh DMG → buka tanpa peringatan Gatekeeper → modal izin → redaksi → drag-out.
 - [ ] `docs/BACKLOG.md` terisi semua ide v1.1 yang tertunda; tag `git tag v1.0.0`.
 
+### Hari 5 · Sesi 1–5 — Editor v1.1 (amandemen v1.1, mulai setelah tag v1.0.0)
+**Kerjakan & DoD:** `docs/EDITOR-SPEC.md` §10, satu sesi per milestone, berhenti dan minta persetujuan alvin di akhir setiap sesi.
+- H5S1 Fondasi editor, pintu masuk (shelf/Quick-HUD/Recall), crop, undo
+- H5S2 Sensor manual: Blur / Pixelate / Solid Bar
+- H5S3 Salin teks (semua/seleksi) tanpa teks tersensor
+- H5S4 Anotasi ringan
+- H5S5 Kasus tepi, aksesibilitas, RAM, rilis 1.1.0 (DMG; **tanpa notarisasi** selama belum ada Developer ID, lihat log H4S3b)
+- H5S6 STRETCH: Pin to screen, color picker (hanya bila disetujui)
+
 ---
 
 ## 3. Log progres
@@ -168,6 +180,12 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 | H4S2 | ◐ | 40 MB | Polish UI, putaran 2: bezel HUD 6 pt dan lebar mengikuti rasio, transisi terbang, Genie saat drag (irisan Core Animation, tanpa API privat), modal izin + lisensi kaca. 79 test hijau, 0 warning. Uji terotomasi: toggle, Esc/drop gagal → HUD kembali, drop berhasil → tertutup, 12 redaksi. Instance uji memakai `RS_DEFAULTS_SUITE` dan dipicu lewat menu agar tidak mengenai app yang terpasang. Palet disamakan dengan landing page (`Brand.swift`, aksen biru muda, tanpa ungu). Tambahan: panel menu bar kaca menggantikan NSMenu, Snap Clipboard (terenkripsi, hapus otomatis, undo/redo) dan Guide; 96 test hijau, RAM 48 MB setelah 16 redaksi (Debug, margin tipis). Menunggu persetujuan user; belum dilihat: Reduce Motion, HUD gagal OCR, drag ke app pihak ketiga. |
 | H4S3a | ◐ | 45 MB | Snap Shelf (scroll horizontal + roda mouse, fade tepi, label kartu + nama app di payload v2 terenkripsi, keyboard), flyout `menu ›`, Recall HUD `⌥⌘X`, Genie drag ke kursor + Genie terbalik ke ikon menu bar, Open at Login (`SMAppService`, default off), toast launch pertama. 122 test hijau, 0 warning, Release universal. Terverifikasi otomatis di instance uji: scroll mouse, ← → ↩ ⌫ ⌘Z, flyout ↓, drop berhasil/gagal (shelf kembali, clipboard utuh), Recall. Revisi UI setelah uji user: Genie drag/gagal-drop kini ke/dari ikon menu bar, tepi shelf = distorsi kartu melengkung + kabur progresif (menggantikan fade tepi), bingkai pilihan kaca semi-transparan. RAM 45 MB (diukur sebelum revisi UI ini; ukur ulang) (build Release-uji, 12 redaksi + 10× buka/tutup; ditambah `MemoryRelief`). **Belum:** Open at Login nyata (hanya unit test), cek visual Genie terbalik oleh user, Reduce Motion, multi-monitor. |
 | H4S3b | ◐ | 46 MB | Konfigurasi Polar produksi (org ID + checkout) di Release; AppIcon (usulan saya: mata dicoret putih di kotak biru bergradien, tunggu persetujuan); `RedactSnap-1.0.0.dmg` universal, ditandatangani Apple Development, **tanpa notarisasi** (user tidak punya Developer ID berbayar; keputusan user 2026-12-15) → DoD `spctl Notarized`, `stapler`, dan "tanpa peringatan Gatekeeper" **tidak dapat dipenuhi**; README menjelaskan Open Anyway. Leaks (build Release-uji, ±2,5 mnt, 12 redaksi + 10× shelf): 6 leak / 336 B, semuanya 3 `CFData` 20 B dari framework sistem, konstan, bukan dari kode kita; belum 5 menit penuh. Slice x86_64 di Rosetta: jalan end-to-end tanpa crash (12 redaksi tersimpan), RAM 150 MB di Rosetta (angka native Intel tidak terukur; Mac Intel nyata tidak tersedia). RAM native arm64 Release-uji 46 MB. Belum: smoke test di Mac/VM bersih (Gatekeeper, modal izin), aktivasi lisensi produksi dengan key asli. |
+| H5S1 | ☐ | – | Editor: fondasi, pintu masuk, crop, undo (EDITOR-SPEC.md) |
+| H5S2 | ☐ | – | Sensor manual Blur/Pixelate/Solid Bar |
+| H5S3 | ☐ | – | Salin teks tanpa teks tersensor |
+| H5S4 | ☐ | – | Anotasi ringan |
+| H5S5 | ☐ | – | Polish, a11y, RAM, DMG 1.1.0 |
+| H5S6 | ☐ | – | STRETCH: Pin, color picker |
 
 ---
 

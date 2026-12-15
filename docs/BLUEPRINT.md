@@ -123,3 +123,12 @@ Pixelate / Solid Bar · onboarding multi-halaman · ubah shortcut · Settings wi
 → Semua masuk backlog v1.1+.
 
 Catatan amandemen 2026-12-15: riwayat terenkripsi, Recall HUD `⌥⌘X`, dan Open at Login (opt-in) dikeluarkan dari daftar ini dan masuk v1.0 (lihat `docs/SHELF-SPEC.md`).
+
+Catatan amandemen v1.1 (2026-12-15): **Pixelate / Solid Bar** dan **anotasi/panah/teks** dipindah ke **Editor v1.1** (`docs/EDITOR-SPEC.md`), dikerjakan setelah v1.0 rilis. Untuk v1.0 keduanya tetap di luar scope.
+
+## 7. Peta rilis (amandemen v1.1, 2026-12-15)
+| Versi | Isi | Status |
+|---|---|---|
+| v1.0 | Alur inti + Snap Shelf + Recall HUD + DMG (H4S3b; tanpa notarisasi, belum ada Developer ID) | dirilis (tag `v1.0.0`) |
+| v1.1 | **Editor**: crop, Blur/Pixelate/Solid Bar manual, salin teks tanpa teks tersensor, anotasi ringan; stretch: pin, color picker | spesifikasi: `docs/EDITOR-SPEC.md` |
+| v1.2 | **Snap Scroll** (capture bergulir) | backlog saja, belum dispesifikasikan |

@@ -23,7 +23,7 @@ Tekan `⌘⇧X`, pilih area, dan RedactSnap otomatis memblur email, API key, nom
 | Recall HUD | `⌥⌘X` membuka lagi hasil terakhir; `←` `→` untuk menelusuri riwayat. |
 | Open at Login | Opsional, aktifkan dari `menu ›`. |
 
-Belum ada di v1.0 (rencana v1.1+): gaya Pixelate/Solid Bar, onboarding multi-halaman, shortcut kustom. Daftar lengkap: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) §6.
+Rencana berikutnya: **v1.1 Editor** (crop, sensor manual Blur/Pixelate/Solid Bar, salin teks tanpa teks tersensor, anotasi ringan; ikon Edit di Snap Shelf, Quick-HUD, dan Recall HUD) → **v1.2 Snap Scroll**. Belum direncanakan: onboarding multi-halaman, shortcut kustom. Detail: [`docs/EDITOR-SPEC.md`](docs/EDITOR-SPEC.md), [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) §6–§7.
 
 ---
 
@@ -51,15 +51,18 @@ RedactSnap/
 ├── App/                     # @main, AppDelegate, AppState, Info.plist (digenerate)
 ├── Core/Capture/            # izin, overlay seleksi area, ScreenCaptureKit
 ├── Core/Redaction/          # Vision OCR, SensitivePatterns (regex+Luhn), BlurRenderer
+├── Core/Editor/             # (v1.1) model editor, undo, render, filter salin teks
 ├── UI/MenuBar/              # NSStatusItem
 ├── UI/SnapClipboard/        # Snap Shelf, flyout menu, Guide
 ├── UI/HUD/                  # NSPanel Quick-HUD, overlay toggle, drag-out
+├── UI/Editor/               # (v1.1) jendela editor gaya Markup
 ├── UI/Permission/           # modal izin Screen Recording
 ├── Licensing/               # TrialCounter, LicenseProvider, LicenseWindow
 ├── Resources/               # Assets.xcassets (AppIcon)
 ├── Tests/                   # unit test regex, Luhn, konversi koordinat
 ├── docs/BLUEPRINT.md        # spesifikasi UX v1.0
 ├── docs/SHELF-SPEC.md       # Snap Shelf, Recall HUD, Genie drag (H4S3a)
+├── docs/EDITOR-SPEC.md      # Editor v1.1 (H5S1–H5S6)
 ├── CLAUDE.md                # aturan eksekusi Claude Code
 └── .claude/skills/          # 4 skill teknis (rujukan wajib)
 ```
@@ -127,6 +130,8 @@ Sesi berikutnya adalah **H4S3a**, lalu **H4S3b** (notarisasi). Sebelum menulis k
 2. Acuan visual interaktif: https://claude.ai/artifact/5syWigSR2kKBZTEW7eLmHU (bukan kode; jangan disalin).
 3. Pakai ulang komponen yang ada: `MenuPanel`/`MenuPanelController` (shelf + flyout, logika hover Guide), `DragSourceNSView`/`DragFileStore` (drag), `GenieAnimator`/`GenieGeometry` (Genie ke kursor, dan terbalik ke ikon menu bar saat drop gagal), `SnapHistory`/`SnapStore` (riwayat).
 4. Jangan menambah fitur di luar SHELF-SPEC.md sebelum DMG notarized jadi; ide baru → `docs/BACKLOG.md`.
+
+**Setelah v1.0 (tag `v1.0.0`):** Editor v1.1. Tempel prompt dari [`docs/EDITOR-PROMPT.md`](docs/EDITOR-PROMPT.md) ke Claude Code; satu sesi per milestone (H5S1–H5S5), setiap sesi berhenti untuk persetujuan.
 
 ## Lisensi & pembelian
 - Trial: 20 redaksi gratis, lalu masukkan license key dari email pembelian lewat menu **Enter License Key…**.
