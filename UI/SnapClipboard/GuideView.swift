@@ -14,6 +14,8 @@ struct GuideView: View {
 
     private let shortcuts: [Shortcut] = [
         Shortcut(id: "area", keys: ["⌘", "⇧", "X"], detail: "Select an area and blur secrets"),
+        Shortcut(id: "recall", keys: ["⌥", "⌘", "X"], detail: "Recall your latest snaps"),
+        Shortcut(id: "browse", keys: ["←", "→"], detail: "Browse snaps; ↩ copies, ⌫ deletes"),
         Shortcut(id: "cancel", keys: ["Esc"], detail: "Cancel the selection (right-click works too)"),
         Shortcut(id: "toggle", keys: ["Click"], detail: "A box on the preview: blur or unblur it"),
         Shortcut(id: "drag", keys: ["Drag"], detail: "The preview into any app"),

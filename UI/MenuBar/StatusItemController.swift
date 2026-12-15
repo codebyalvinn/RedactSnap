@@ -1,24 +1,28 @@
 import AppKit
 
-/// Ikon menu bar. Kliknya membuka panel kaca (Snap Clipboard + menu), bukan NSMenu biasa.
+/// Ikon menu bar. Kliknya membuka Snap Shelf (jendela kaca), bukan NSMenu biasa.
 @MainActor
 final class StatusItemController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let permissionDot = NSView()
     private let licenseGate: LicenseGate
-    private let model: MenuModel
-    private var panelController: MenuPanelController?
+    private let model: ShelfModel
+    private var shelfController: ShelfController?
 
     init(
         isHotKeyAvailable: Bool,
+        isRecallAvailable: Bool,
         licenseGate: LicenseGate,
         history: SnapHistory,
+        loginItem: LoginItemControlling = SystemLoginItem(),
         onRedactArea: @escaping () -> Void,
+        onRecall: @escaping () -> Void,
         onGrantPermission: @escaping () -> Void,
         onEnterLicense: @escaping () -> Void
     ) {
         self.licenseGate = licenseGate
-        model = MenuModel(history: history, isHotKeyAvailable: isHotKeyAvailable)
+        model = ShelfModel(history: history, isHotKeyAvailable: isHotKeyAvailable,
+                           isRecallAvailable: isRecallAvailable, loginItem: loginItem)
         super.init()
 
         let image = NSImage(systemSymbolName: "eye.slash.fill", accessibilityDescription: "RedactSnap")
@@ -29,51 +33,58 @@ final class StatusItemController: NSObject {
         statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         installPermissionDot()
 
-        // Setiap aksi menutup panel dulu, supaya panel tidak ikut tertangkap atau menutupi jendela baru.
+        // Setiap aksi menutup shelf dulu, supaya tidak ikut tertangkap atau menutupi jendela baru.
         func closing(_ action: @escaping () -> Void) -> () -> Void {
             { [weak self] in
-                self?.panelController?.hide(animated: false)
+                self?.shelfController?.hide(animated: false)
                 action()
             }
         }
-        model.actions = MenuActions(
+        model.actions = ShelfActions(
             redactArea: closing(onRedactArea),
-            grantPermission: closing(onGrantPermission),
+            recall: closing(onRecall),
             enterLicense: closing(onEnterLicense),
-            showAbout: closing {
-                NSApp.activate(ignoringOtherApps: true)
-                NSApp.orderFrontStandardAboutPanel(nil)
+            buy: closing {
+                if let url = LicenseConfiguration.current?.checkoutURL { NSWorkspace.shared.open(url) }
             },
+            showAbout: closing { [weak self] in self?.showAbout() },
             quit: closing { NSApp.terminate(nil) }
         )
-        let controller = MenuPanelController(model: model, anchor: { [weak self] in self?.anchorFrame() ?? .zero },
-                                             willShow: { [weak self] in self?.refreshModel() })
+        let controller = ShelfController(model: model, anchor: { [weak self] in self?.anchorFrame() ?? .zero },
+                                         willShow: { [weak self] in self?.refreshModel() })
         controller.onVisibilityChange = { [weak self] visible in
             self?.statusItem.button?.highlight(visible)
         }
-        panelController = controller
+        controller.onReturnedToIcon = { [weak self] in self?.pulseIcon() }
+        shelfController = controller
+        refreshModel()
     }
 
     func setNeedsPermission(_ needsPermission: Bool) {
         permissionDot.isHidden = !needsPermission
-        model.needsPermission = needsPermission
     }
 
     func closePanel() {
-        panelController?.hide(animated: false)
+        shelfController?.hide(animated: false)
     }
 
+    /// Letak ikon di layar (koordinat AppKit). Dipakai toast dan Genie kembali ke ikon.
+    var iconFrame: CGRect { anchorFrame() }
+
+    var openAtLoginModel: ShelfModel { model }
+
     #if DEBUG
-    func showPanelForPreview() {
-        panelController?.show()
-        if ProcessInfo.processInfo.environment["RS_PREVIEW_GUIDE"] != nil {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.panelController?.pinGuideForPreview() }
-        }
+    func showShelfForPreview() {
+        shelfController?.show()
+    }
+
+    func openFlyoutForPreview() {
+        shelfController?.openFlyoutForPreview()
     }
     #endif
 
     @objc private func togglePanel() {
-        panelController?.toggle()
+        shelfController?.toggle()
     }
 
     private func refreshModel() {
@@ -82,6 +93,15 @@ final class StatusItemController: NSObject {
         }
         model.licenseTitle = licenseGate.menuTitle
         model.isLicensed = licenseGate.isLicensed
+        model.canBuy = LicenseConfiguration.current != nil
+    }
+
+    private func showAbout() {
+        let status = NSAttributedString(
+            string: licenseGate.isLicensed ? "Licensed ✓" : licenseGate.menuTitle,
+            attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor])
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: status])
     }
 
     /// Letak ikon di layar. Bila ikon tersembunyi (mis. di balik notch), pakai pojok kanan atas layar utama.
@@ -94,6 +114,23 @@ final class StatusItemController: NSObject {
         }
         let area = NSScreen.main?.frame ?? .zero
         return NSRect(x: area.maxX - 60, y: area.maxY - 24, width: 24, height: 24)
+    }
+
+    /// Denyut sekali (1 → 1,15 → 1) sebagai tanda "gambar kembali".
+    private func pulseIcon() {
+        guard !Motion.isReduced, let layer = statusItem.button?.layer, let bounds = statusItem.button?.bounds else { return }
+        let centre = CGPoint(x: bounds.midX, y: bounds.midY)
+        func scale(_ factor: CGFloat) -> NSValue {
+            var transform = CATransform3DMakeTranslation(centre.x, centre.y, 0)
+            transform = CATransform3DScale(transform, factor, factor, 1)
+            transform = CATransform3DTranslate(transform, -centre.x, -centre.y, 0)
+            return NSValue(caTransform3D: transform)
+        }
+        let animation = CAKeyframeAnimation(keyPath: "transform")
+        animation.values = [scale(1), scale(1.15), scale(1)]
+        animation.keyTimes = [0, 0.5, 1]
+        animation.duration = Motion.duration(0.2)
+        layer.add(animation, forKey: "pulse")
     }
 
     // Subview, bukan digambar ke ikon, agar ikon tetap template (ikut mode terang/gelap).

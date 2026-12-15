@@ -7,6 +7,8 @@ struct DragSourceView: NSViewRepresentable {
     /// `nil` bila gambar belum boleh diseret.
     let dragContent: () -> (png: Data, preview: CGImage)?
     let onDrag: (DragPhase) -> Void
+    /// Dipanggil saat drag dimulai, dengan frame view ini di layar.
+    var onBegan: (CGRect) -> Void = { _ in }
 
     func makeNSView(context: Context) -> DragSourceNSView {
         let view = DragSourceNSView()
@@ -23,5 +25,6 @@ struct DragSourceView: NSViewRepresentable {
         view.onHover = onHover
         view.dragContent = dragContent
         view.onDrag = onDrag
+        view.onBegan = onBegan
     }
 }

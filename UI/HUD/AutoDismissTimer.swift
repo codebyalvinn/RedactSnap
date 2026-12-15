@@ -1,7 +1,7 @@
 /// Hitung mundur yang bisa dibatalkan dan dimulai ulang.
 @MainActor
 final class AutoDismissTimer {
-    private let nanoseconds: UInt64
+    private var nanoseconds: UInt64
     private var task: Task<Void, Never>?
     var onFire: (() -> Void)?
 
@@ -10,8 +10,9 @@ final class AutoDismissTimer {
     }
 
     /// Selalu mulai dari penuh.
-    func start() {
+    func start(seconds: Double? = nil) {
         cancel()
+        if let seconds { nanoseconds = UInt64(seconds * 1_000_000_000) }
         task = Task { [weak self, nanoseconds] in
             try? await Task.sleep(nanoseconds: nanoseconds)
             guard !Task.isCancelled else { return }

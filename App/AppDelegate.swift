@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import os
 
 @MainActor
@@ -7,6 +8,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let appState = AppState()
     private let selectionOverlay = SelectionOverlayController()
     private var hotKeyManager: HotKeyManager?
+    private var recallHotKey: HotKeyManager?
+    private var recall: RecallController?
+    private let toast = LaunchToastController()
+    /// App yang aktif saat hotkey ditekan (sebelum overlay), untuk label kartu riwayat.
+    private var sourceApp: String?
     private var statusItemController: StatusItemController?
     private var permissionWindow: PermissionWindow?
     private let warmUp = OCRWarmUp()
@@ -29,6 +35,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.redactArea()
         }
         appState.isHotKeyAvailable = hotKeyManager.register()
+        let recallKey = HotKeyManager(keyCode: kVK_ANSI_X, modifiers: optionKey | cmdKey, identifier: 2) { [weak self] in
+            self?.logger.notice("recall hotkey fired")
+            self?.toggleRecall()
+        }
+        appState.isRecallAvailable = recallKey.register()
+        recallHotKey = recallKey
         if !appState.isHotKeyAvailable {
             logger.error("hotkey registration failed")
         }
@@ -39,12 +51,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusItemController = StatusItemController(
             isHotKeyAvailable: appState.isHotKeyAvailable,
+            isRecallAvailable: appState.isRecallAvailable,
             licenseGate: licenseGate,
             history: history,
             onRedactArea: { [weak self] in self?.redactArea() },
+            onRecall: { [weak self] in self?.toggleRecall() },
             onGrantPermission: { [weak self] in self?.showPermissionWindow() },
             onEnterLicense: { [weak self] in self?.showLicenseWindow() }
         )
+        recall = RecallController(history: history)
+        showLaunchToastIfNeeded()
+    }
+
+    /// Sekali saja: tunjukkan tempat app berada dan tawarkan Open at Login.
+    private func showLaunchToastIfNeeded() {
+        guard LaunchToastController.shouldShow() else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            guard let self, let item = self.statusItemController else { return }
+            self.toast.show(model: item.openAtLoginModel, statusItem: item.iconFrame)
+        }
+    }
+
+    private func toggleRecall() {
+        statusItemController?.closePanel()
+        hud.dismiss(animated: false)
+        recall?.toggle()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -69,6 +100,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard !selectionOverlay.isActive else { return }
         statusItemController?.closePanel()
+        recall?.dismiss(animated: false)
+        toast.hide()
+        let front = NSWorkspace.shared.frontmostApplication
+        sourceApp = front?.bundleIdentifier == Bundle.main.bundleIdentifier ? nil : front?.localizedName
         hud.dismiss(animated: false)
         logWindowCount("before overlay")
         selectionOverlay.begin { [weak self] selection in
@@ -127,7 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let milliseconds = Int(Date().timeIntervalSince(started) * 1000)
             logger.notice("redaction done: \(String(describing: result.outcome), privacy: .public), \(result.image.width, privacy: .public)x\(result.image.height, privacy: .public) px, \(milliseconds, privacy: .public) ms")
             let model = HUDModel(result: result, write: { PasteboardWriter.write($0) })
-            let snapID = history.add(png: result.payload.png, redactedCount: result.redactedCount)
+            let snapID = history.add(png: result.payload.png, redactedCount: result.redactedCount, sourceApp: sourceApp)
             if let snapID {
                 // Toggle di HUD ikut memperbarui gambar di Snap Clipboard.
                 model.onCommit = { [weak history] payload, outcome in

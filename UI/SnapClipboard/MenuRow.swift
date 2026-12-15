@@ -42,7 +42,9 @@ struct MenuRow<Trailing: View>: View {
 }
 
 extension MenuRow where Trailing == EmptyView {
-    init(symbol: String, title: String, isDisabled: Bool = false, action: (() -> Void)? = nil) {
-        self.init(symbol: symbol, title: title, isDisabled: isDisabled, action: action) { EmptyView() }
+    init(symbol: String, title: String, isHighlighted: Bool = false, isDisabled: Bool = false,
+         action: (() -> Void)? = nil) {
+        self.init(symbol: symbol, title: title, isHighlighted: isHighlighted, isDisabled: isDisabled,
+                  action: action) { EmptyView() }
     }
 }

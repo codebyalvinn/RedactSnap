@@ -6,11 +6,13 @@ import SwiftUI
 struct VisualEffectView: NSViewRepresentable {
     let material: NSVisualEffectView.Material
     let cornerRadius: CGFloat
+    /// `.withinWindow` memblur isi jendela itu sendiri (untuk fade tepi), bukan desktop di belakangnya.
+    var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
 
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.material = material
-        view.blendingMode = .behindWindow
+        view.blendingMode = blendingMode
         // Panel tidak pernah aktif; tanpa ini materialnya tampak pudar.
         view.state = .active
         view.maskImage = Self.mask(cornerRadius: cornerRadius)

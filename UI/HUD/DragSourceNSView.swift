@@ -8,6 +8,7 @@ final class DragSourceNSView: NSView, NSDraggingSource {
     var onHover: (CGPoint?) -> Void = { _ in }
     var dragContent: () -> (png: Data, preview: CGImage)? = { nil }
     var onDrag: (DragPhase) -> Void = { _ in }
+    var onBegan: (CGRect) -> Void = { _ in }
 
     private var mouseDownPoint: CGPoint?
     /// Gambar drag dikecilkan begitu keluar jendela agar tidak menutupi tujuan.
@@ -105,6 +106,7 @@ final class DragSourceNSView: NSView, NSDraggingSource {
         let draggingItem = NSDraggingItem(pasteboardWriter: item)
         draggingItem.setDraggingFrame(bounds, contents: NSImage(cgImage: content.preview, size: bounds.size))
         thumbnail = content.preview
+        if let window { onBegan(window.convertToScreen(convert(bounds, to: nil))) }
         onDrag(.began)
         beginDraggingSession(with: [draggingItem], event: event, source: self)
     }

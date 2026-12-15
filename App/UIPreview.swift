@@ -6,6 +6,12 @@ import AppKit
 @MainActor
 enum UIPreview {
     private static var window: AnyObject?
+    private static var recallPreview: RecallController?
+
+    private final class PreviewLoginItem: LoginItemControlling {
+        var isEnabled = false
+        func setEnabled(_ enabled: Bool) throws { isEnabled = enabled }
+    }
 
     private struct RejectingProvider: LicenseProvider {
         func activate(key: String, label: String) async throws -> LicenseActivation {
@@ -19,7 +25,7 @@ enum UIPreview {
             NSApp.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
         }
         guard let name = environment["RS_PREVIEW"] else { return false }
-        if name == "menu-trial" {
+        if name == "menu-trial" || name.hasPrefix("shelf") || name == "recall" {
             showTrialMenu()
         } else if name.hasPrefix("permission") {
             showPermission(name)
@@ -34,12 +40,23 @@ enum UIPreview {
         defaults.set(6, forKey: "trialRedactionsUsed")
         let history = SnapHistory(store: InMemorySnapStore(), defaults: defaults)
         history.start()
-        let controller = StatusItemController(isHotKeyAvailable: true, licenseGate: LicenseGate(defaults: defaults),
-                                              history: history, onRedactArea: {}, onGrantPermission: {},
+        let controller = StatusItemController(isHotKeyAvailable: true, isRecallAvailable: true,
+                                              licenseGate: LicenseGate(defaults: defaults),
+                                              history: history, loginItem: PreviewLoginItem(),
+                                              onRedactArea: {}, onRecall: {}, onGrantPermission: {},
                                               onEnterLicense: {})
         window = controller
-        if environmentHasSamples { Self.fill(history) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { controller.showPanelForPreview() }
+        let name = ProcessInfo.processInfo.environment["RS_PREVIEW"] ?? ""
+        if environmentHasSamples && name != "shelf-empty" { Self.fill(history) }
+        if name == "recall" {
+            recallPreview = RecallController(history: history)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { recallPreview?.show() }
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            controller.showShelfForPreview()
+            if name == "shelf-menu" { controller.openFlyoutForPreview() }
+        }
     }
 
     private static var environmentHasSamples: Bool {
@@ -48,9 +65,10 @@ enum UIPreview {
 
     /// Gambar contoh sintetis (bukan tangkapan layar asli) untuk pratinjau panel.
     private static func fill(_ history: SnapHistory) {
-        for count in [3, 1, 0, 2] {
+        let apps = ["Slack", "Safari", "Terminal", "Mail", "Notes"]
+        for (index, count) in [3, 1, 0, 2, 4].enumerated() {
             guard let png = samplePNG(seed: count) else { continue }
-            history.add(png: png, redactedCount: count)
+            history.add(png: png, redactedCount: count, sourceApp: apps[index])
         }
     }
 

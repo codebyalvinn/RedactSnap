@@ -78,10 +78,10 @@ final class SnapHistory: ObservableObject {
 
     /// Mengembalikan id entri baru, atau `nil` bila riwayat mati atau penyimpanan gagal.
     @discardableResult
-    func add(png: Data, redactedCount: Int) -> UUID? {
+    func add(png: Data, redactedCount: Int, sourceApp: String? = nil) -> UUID? {
         guard retention != .off else { return nil }
         let entry = SnapEntry(id: UUID(), createdAt: now(), redactedCount: redactedCount)
-        guard store.save(entry, png: png) else { return nil }
+        guard store.save(entry, payload: SnapPayload(png: png, sourceApp: sourceApp).encoded()) else { return nil }
         all.insert(entry, at: 0)
         // Entri terlama di luar batas dibuang sungguhan.
         while all.count > Self.maxEntries, let oldest = all.last {
@@ -97,7 +97,9 @@ final class SnapHistory: ObservableObject {
         guard let index = all.firstIndex(where: { $0.id == id }) else { return }
         var entry = all[index]
         entry.redactedCount = redactedCount
-        guard store.save(entry, png: png) else { return }
+        // Nama app sumber ikut dipertahankan.
+        let sourceApp = store.load(id: id).flatMap { SnapPayload.decode($0).sourceApp }
+        guard store.save(entry, payload: SnapPayload(png: png, sourceApp: sourceApp).encoded()) else { return }
         all[index] = entry
         refresh()
     }
@@ -181,7 +183,7 @@ final class SnapHistory: ObservableObject {
     /// Menyalin gambar kembali ke clipboard. `false` bila file hilang atau tidak terbaca.
     @discardableResult
     func copy(_ id: UUID, to pasteboard: NSPasteboard = .general) -> Bool {
-        guard let png = store.loadPNG(id: id), let payload = PasteboardWriter.payload(fromPNG: png) else {
+        guard let png = pngData(for: id), let payload = PasteboardWriter.payload(fromPNG: png) else {
             // Tidak bisa dibuka (kunci hilang atau file rusak): buang agar tidak jadi baris mati.
             hardDelete(id)
             refresh()
@@ -190,19 +192,32 @@ final class SnapHistory: ObservableObject {
         return PasteboardWriter.write(payload, to: pasteboard)
     }
 
-    /// Thumbnail untuk daftar; dibuat di background dan tidak disimpan di sini.
-    nonisolated func thumbnail(for id: UUID, maxPixel: Int = 160) async -> CGImage? {
+    /// PNG hasil redaksi (untuk drag-out, salin, dan Recall HUD).
+    func pngData(for id: UUID) -> Data? {
+        store.load(id: id).map { SnapPayload.decode($0).png }
+    }
+
+    /// Isi kartu: thumbnail, nama app sumber, dan ukuran asli. Dibuat di background, tidak disimpan di sini.
+    nonisolated func card(for id: UUID, maxPixel: Int = 452) async -> SnapCard? {
         let store = self.store
-        return await Task.detached(priority: .userInitiated) { () -> CGImage? in
-            guard let png = store.loadPNG(id: id),
-                  let source = CGImageSourceCreateWithData(png as CFData, nil) else { return nil }
+        return await Task.detached(priority: .userInitiated) { () -> SnapCard? in
+            guard let data = store.load(id: id) else { return nil }
+            let payload = SnapPayload.decode(data)
+            guard let source = CGImageSourceCreateWithData(payload.png as CFData, nil) else { return nil }
             let options: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceShouldCacheImmediately: true,
                 kCGImageSourceThumbnailMaxPixelSize: maxPixel
             ]
-            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+            guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+            let size = CGSize(width: properties?[kCGImagePropertyPixelWidth] as? CGFloat ?? CGFloat(thumbnail.width),
+                              height: properties?[kCGImagePropertyPixelHeight] as? CGFloat ?? CGFloat(thumbnail.height))
+            return SnapCard(thumbnail: thumbnail, sourceApp: payload.sourceApp, pixelSize: size)
         }.value
     }
+
+    /// Entri paling baru yang terlihat (untuk Recall HUD).
+    var newestID: UUID? { entries.first?.id }
 }

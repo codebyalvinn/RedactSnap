@@ -2,10 +2,10 @@ import Foundation
 
 /// Penyimpanan gambar Snap Clipboard.
 protocol SnapStoring: Sendable {
-    /// Menimpa entri dengan `id` yang sama. `false` bila gagal (mis. kunci tidak tersedia).
-    func save(_ entry: SnapEntry, png: Data) -> Bool
+    /// `payload` = `SnapPayload.encoded()`. Menimpa entri dengan `id` yang sama. `false` bila gagal (mis. kunci tidak tersedia).
+    func save(_ entry: SnapEntry, payload: Data) -> Bool
     func list() -> [SnapEntry]
-    func loadPNG(id: UUID) -> Data?
+    func load(id: UUID) -> Data?
     func delete(id: UUID)
     func deleteAll()
 }
@@ -28,8 +28,8 @@ final class DiskSnapStore: SnapStoring, @unchecked Sendable {
             .appendingPathComponent(name, isDirectory: true)
     }
 
-    func save(_ entry: SnapEntry, png: Data) -> Bool {
-        guard let key = keys.key(), let sealed = SnapCipher.seal(png, key: key) else { return false }
+    func save(_ entry: SnapEntry, payload: Data) -> Bool {
+        guard let key = keys.key(), let sealed = SnapCipher.seal(payload, key: key) else { return false }
         do {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true,
                                             attributes: [.posixPermissions: 0o700])
@@ -52,7 +52,7 @@ final class DiskSnapStore: SnapStoring, @unchecked Sendable {
             .sorted { $0.createdAt > $1.createdAt }
     }
 
-    func loadPNG(id: UUID) -> Data? {
+    func load(id: UUID) -> Data? {
         guard let key = keys.key(),
               let url = files().first(where: { SnapFileName.parse($0.lastPathComponent)?.id == id }),
               let sealed = try? Data(contentsOf: url) else { return nil }
@@ -79,11 +79,11 @@ final class DiskSnapStore: SnapStoring, @unchecked Sendable {
 /// Untuk test dan pratinjau tangkapan layar.
 final class InMemorySnapStore: SnapStoring, @unchecked Sendable {
     private let lock = NSLock()
-    private var items: [UUID: (entry: SnapEntry, png: Data)] = [:]
+    private var items: [UUID: (entry: SnapEntry, payload: Data)] = [:]
 
-    func save(_ entry: SnapEntry, png: Data) -> Bool {
+    func save(_ entry: SnapEntry, payload: Data) -> Bool {
         lock.lock(); defer { lock.unlock() }
-        items[entry.id] = (entry, png)
+        items[entry.id] = (entry, payload)
         return true
     }
 
@@ -92,9 +92,9 @@ final class InMemorySnapStore: SnapStoring, @unchecked Sendable {
         return items.values.map(\.entry).sorted { $0.createdAt > $1.createdAt }
     }
 
-    func loadPNG(id: UUID) -> Data? {
+    func load(id: UUID) -> Data? {
         lock.lock(); defer { lock.unlock() }
-        return items[id]?.png
+        return items[id]?.payload
     }
 
     func delete(id: UUID) {
