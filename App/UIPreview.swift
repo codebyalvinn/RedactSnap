@@ -32,8 +32,43 @@ enum UIPreview {
     private static func showTrialMenu() {
         guard let defaults = previewDefaults() else { return }
         defaults.set(6, forKey: "trialRedactionsUsed")
-        window = StatusItemController(isHotKeyAvailable: true, licenseGate: LicenseGate(defaults: defaults),
-                                      onRedactArea: {}, onGrantPermission: {}, onEnterLicense: {})
+        let history = SnapHistory(store: InMemorySnapStore(), defaults: defaults)
+        history.start()
+        let controller = StatusItemController(isHotKeyAvailable: true, licenseGate: LicenseGate(defaults: defaults),
+                                              history: history, onRedactArea: {}, onGrantPermission: {},
+                                              onEnterLicense: {})
+        window = controller
+        if environmentHasSamples { Self.fill(history) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { controller.showPanelForPreview() }
+    }
+
+    private static var environmentHasSamples: Bool {
+        ProcessInfo.processInfo.environment["RS_PREVIEW_EMPTY"] == nil
+    }
+
+    /// Gambar contoh sintetis (bukan tangkapan layar asli) untuk pratinjau panel.
+    private static func fill(_ history: SnapHistory) {
+        for count in [3, 1, 0, 2] {
+            guard let png = samplePNG(seed: count) else { continue }
+            history.add(png: png, redactedCount: count)
+        }
+    }
+
+    private static func samplePNG(seed: Int) -> Data? {
+        let size = CGSize(width: 320, height: 200)
+        guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.setFillColor(NSColor(white: 0.97, alpha: 1).cgColor)
+        context.fill(CGRect(origin: .zero, size: size))
+        for row in 0..<6 {
+            context.setFillColor(NSColor(white: 0.8, alpha: 1).cgColor)
+            context.fill(CGRect(x: 24, y: 24 + CGFloat(row) * 28, width: CGFloat(120 + (row * 37 + seed * 29) % 150), height: 10))
+        }
+        context.setFillColor(NSColor(hex: 0x3C85E2).withAlphaComponent(0.5).cgColor)
+        context.fill(CGRect(x: 24, y: 150, width: 140, height: 14))
+        guard let image = context.makeImage() else { return nil }
+        return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     }
 
     /// Penyimpanan sekali pakai, terpisah dari trial dan lisensi yang asli.

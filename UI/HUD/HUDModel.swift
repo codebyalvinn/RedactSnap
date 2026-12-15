@@ -22,6 +22,8 @@ final class HUDModel: ObservableObject {
     private var revision = 0
     private var committedRevision = 0
     private var isSuperseded = false
+    /// Dipanggil setelah toggle berhasil ditulis ke clipboard (untuk menyamakan Snap Clipboard).
+    var onCommit: ((PasteboardWriter.Payload, RedactionOutcome) -> Void)?
     private(set) var renderTask: Task<Void, Never>?
 
     /// Status tanpa gambar (menyiapkan atau gagal).
@@ -78,6 +80,7 @@ final class HUDModel: ObservableObject {
                 image = result.image
                 status = .done(result.outcome)
                 copyCount += 1
+                onCommit?(result.payload, result.outcome)
             } else {
                 regions = committedRegions
                 committedRevision = current

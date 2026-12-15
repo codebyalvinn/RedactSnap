@@ -93,16 +93,28 @@ Perilaku:
 Semua teks UI, termasuk `NSScreenCaptureUsageDescription`, berbahasa Inggris (pasar global; diputuskan 14 Des 2026).
 
 ## 3. Menu bar (satu-satunya UI permanen)
-Ikon: SF Symbol `eye.slash.fill` (template). Menu:
+Ikon: SF Symbol `eye.slash.fill` (template). Klik membuka **panel kaca** (bukan NSMenu): Snap Clipboard di atas, menu di bawahnya.
 ```
-Redact Area            ⌘⇧X
+Snap Clipboard (4)        ↶  ↷  🗑      ← undo/redo hapus, hapus semua
+[thumb] 3 redacted · Just now          ← klik = salin ulang; hover = tombol hapus
+[thumb] No sensitive data · 9 min ago
+Auto-delete                    1 hour ⌄
 ──────────────
+Redact Area            ⌘⇧X
 Trial: 14 of 20 left        ← atau "Licensed ✓"
 Enter License Key…
-──────────────
+Guide                          >       ← hover/klik: jendela panduan pintasan di samping
 About RedactSnap
 Quit                   ⌘Q
 ```
+**Snap Clipboard** (disetujui user 2026-12-15, pengecualian dari §6 "riwayat"):
+- Setiap hasil redaksi disimpan; toggle di HUD memperbarui entri yang sama, jadi isinya selalu = clipboard.
+- Penyimpanan: file terenkripsi AES-256-GCM (CryptoKit) di `~/Library/Caches/com.redactsnap.app/SnapClipboard`, kunci acak di Keychain (khusus Mac ini). Tanpa kunci = tidak menyimpan apa pun. Di RAM hanya metadata; thumbnail dibuat saat panel dibuka dan dilepas saat ditutup.
+- Hapus otomatis (pilihan di panel, bukan Settings window): Don't keep · 5 / 15 / 30 menit · **1 jam (default)** · Saat app quit. Pembersih jalan tiap 30 dtk, saat panel dibuka, dan saat launch/quit. Maks 30 gambar.
+- Hapus per gambar atau semua; Undo/Redo (⌘Z / ⇧⌘Z saat panel terbuka, 10 langkah). Yang jatuh dari tumpukan undo, kedaluwarsa, atau saat quit terhapus sungguhan.
+- Tanpa jaringan, tanpa log isi gambar.
+
+**Guide**: hover (±0,12 dtk) atau klik membuka jendela kaca kecil di kanan baris Guide (pindah ke kiri bila tidak muat di layar). Klik mengunci, klik lagi menutup.
 
 ## 4. Lisensi (minimum yang diperlukan untuk menjual)
 - Trial: **20 redaksi gratis** (ASUMSI), counter di `UserDefaults`.
@@ -119,5 +131,5 @@ Quit                   ⌘Q
 | Hotkey bentrok (registrasi gagal) | Item menu tetap jalan; tampilkan "⌘⇧X unavailable" di menu. |
 
 ## 6. Di luar scope v1.0 (jangan dibangun)
-Pixelate / Solid Bar · onboarding multi-halaman · ubah shortcut · Settings window · launch at login · simpan ke file/riwayat · anotasi/panah/teks · capture jendela/fullscreen/scroll · deteksi wajah/gambar · pola regex kustom · bahasa OCR selain en-US · auto-update (Sparkle) · telemetri apa pun.
+Pixelate / Solid Bar · onboarding multi-halaman · ubah shortcut · Settings window · launch at login · simpan ke file (riwayat terbatas = Snap Clipboard, §3) · anotasi/panah/teks · capture jendela/fullscreen/scroll · deteksi wajah/gambar · pola regex kustom · bahasa OCR selain en-US · auto-update (Sparkle) · telemetri apa pun.
 → Semua masuk backlog v1.1+.

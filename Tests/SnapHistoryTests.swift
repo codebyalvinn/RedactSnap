@@ -1,0 +1,211 @@
+import CryptoKit
+import XCTest
+@testable import RedactSnap
+
+@MainActor
+final class SnapHistoryTests: XCTestCase {
+    private var clock = Date(timeIntervalSince1970: 1_000_000)
+    private var store = InMemorySnapStore()
+    private var defaults: UserDefaults!
+
+    override func setUp() {
+        super.setUp()
+        clock = Date(timeIntervalSince1970: 1_000_000)
+        store = InMemorySnapStore()
+        defaults = UserDefaults(suiteName: "SnapHistoryTests")
+        defaults.removePersistentDomain(forName: "SnapHistoryTests")
+    }
+
+    private func makeHistory() -> SnapHistory {
+        SnapHistory(store: store, defaults: defaults, now: { self.clock })
+    }
+
+    func testAddKeepsNewestFirstAndDefaultsToOneHour() {
+        let history = makeHistory()
+        XCTAssertEqual(history.retention, .oneHour)
+        let first = history.add(png: Data([1]), redactedCount: 2)
+        clock.addTimeInterval(5)
+        let second = history.add(png: Data([2]), redactedCount: 0)
+        XCTAssertEqual(history.entries.map(\.id), [second, first].compactMap { $0 })
+    }
+
+    func testEntriesExpireAfterRetention() {
+        let history = makeHistory()
+        history.add(png: Data([1]), redactedCount: 1)
+        clock.addTimeInterval(3599)
+        history.purgeExpired()
+        XCTAssertEqual(history.entries.count, 1)
+        clock.addTimeInterval(2)
+        history.purgeExpired()
+        XCTAssertTrue(history.entries.isEmpty)
+        XCTAssertTrue(store.list().isEmpty, "file harus ikut terhapus")
+    }
+
+    func testShorterRetentionPurgesImmediatelyAndPersists() {
+        let history = makeHistory()
+        history.add(png: Data([1]), redactedCount: 1)
+        clock.addTimeInterval(400)
+        history.retention = .fiveMinutes
+        XCTAssertTrue(history.entries.isEmpty)
+        XCTAssertEqual(makeHistory().retention, .fiveMinutes)
+    }
+
+    func testOffStoresNothingAndClearsExisting() {
+        let history = makeHistory()
+        history.add(png: Data([1]), redactedCount: 1)
+        history.retention = .off
+        XCTAssertTrue(store.list().isEmpty)
+        XCTAssertNil(history.add(png: Data([2]), redactedCount: 1))
+        XCTAssertTrue(store.list().isEmpty)
+    }
+
+    func testRemoveUndoRedo() {
+        let history = makeHistory()
+        let id = history.add(png: Data([1]), redactedCount: 1)!
+        history.remove(id)
+        XCTAssertTrue(history.entries.isEmpty)
+        XCTAssertTrue(history.canUndo)
+        XCTAssertFalse(history.canRedo)
+        history.undo()
+        XCTAssertEqual(history.entries.map(\.id), [id])
+        XCTAssertTrue(history.canRedo)
+        history.redo()
+        XCTAssertTrue(history.entries.isEmpty)
+        XCTAssertFalse(history.canRedo)
+    }
+
+    func testNewRemovalClearsRedo() {
+        let history = makeHistory()
+        let a = history.add(png: Data([1]), redactedCount: 1)!
+        let b = history.add(png: Data([2]), redactedCount: 1)!
+        history.remove(a)
+        history.undo()
+        XCTAssertTrue(history.canRedo)
+        history.remove(b)
+        XCTAssertFalse(history.canRedo)
+    }
+
+    func testRemoveAllIsOneUndoStep() {
+        let history = makeHistory()
+        for value in 0..<3 { history.add(png: Data([UInt8(value)]), redactedCount: 1) }
+        history.removeAllEntries()
+        XCTAssertTrue(history.entries.isEmpty)
+        history.undo()
+        XCTAssertEqual(history.entries.count, 3)
+    }
+
+    func testDeletedFileSurvivesUntilUndoDepthExceeded() {
+        let history = makeHistory()
+        let first = history.add(png: Data([1]), redactedCount: 1)!
+        history.remove(first)
+        XCTAssertNotNil(store.loadPNG(id: first), "masih bisa di-undo")
+        for value in 0..<SnapHistory.maxUndoDepth {
+            let id = history.add(png: Data([UInt8(10 + value)]), redactedCount: 1)!
+            history.remove(id)
+        }
+        XCTAssertNil(store.loadPNG(id: first), "jatuh dari tumpukan undo = terhapus sungguhan")
+    }
+
+    func testTerminateRemovesTrashedAndOnQuitRemovesAll() {
+        let history = makeHistory()
+        let kept = history.add(png: Data([1]), redactedCount: 1)!
+        let gone = history.add(png: Data([2]), redactedCount: 1)!
+        history.remove(gone)
+        history.terminate()
+        XCTAssertNotNil(store.loadPNG(id: kept))
+        XCTAssertNil(store.loadPNG(id: gone))
+        history.retention = .onQuit
+        history.terminate()
+        XCTAssertTrue(store.list().isEmpty)
+    }
+
+    func testStartRestoresFromStoreAndDropsExpired() {
+        let old = SnapEntry(id: UUID(), createdAt: clock.addingTimeInterval(-4000), redactedCount: 1)
+        let fresh = SnapEntry(id: UUID(), createdAt: clock.addingTimeInterval(-60), redactedCount: 2)
+        _ = store.save(old, png: Data([1]))
+        _ = store.save(fresh, png: Data([2]))
+        let history = makeHistory()
+        history.start()
+        XCTAssertEqual(history.entries.map(\.id), [fresh.id])
+    }
+
+    func testUpdateChangesCountAndImage() {
+        let history = makeHistory()
+        let id = history.add(png: Data([1]), redactedCount: 3)!
+        history.update(id: id, png: Data([9]), redactedCount: 2)
+        XCTAssertEqual(history.entries.first?.redactedCount, 2)
+        XCTAssertEqual(store.loadPNG(id: id), Data([9]))
+    }
+
+    func testEntryCapEvictsOldest() {
+        let history = makeHistory()
+        for value in 0..<(SnapHistory.maxEntries + 3) {
+            clock.addTimeInterval(1)
+            history.add(png: Data([UInt8(value)]), redactedCount: 0)
+        }
+        XCTAssertEqual(history.entries.count, SnapHistory.maxEntries)
+        XCTAssertEqual(store.list().count, SnapHistory.maxEntries)
+    }
+
+    func testCopyOfUnreadableEntryRemovesIt() {
+        let history = makeHistory()
+        let id = history.add(png: Data([1, 2, 3]), redactedCount: 1)!
+        let board = NSPasteboard(name: NSPasteboard.Name("SnapHistoryTests"))
+        XCTAssertFalse(history.copy(id, to: board), "bukan PNG valid")
+        XCTAssertTrue(history.entries.isEmpty)
+    }
+}
+
+final class SnapStorageTests: XCTestCase {
+    private var directory: URL!
+
+    override func setUpWithError() throws {
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent("snap-test-\(UUID().uuidString)")
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    func testFileNameRoundTrip() {
+        let entry = SnapEntry(id: UUID(), createdAt: Date(timeIntervalSince1970: 1_700_000_000), redactedCount: 4)
+        XCTAssertEqual(SnapFileName.parse(SnapFileName.make(entry)), entry)
+        XCTAssertNil(SnapFileName.parse("bukan-file.snap"))
+        XCTAssertNil(SnapFileName.parse("\(entry.id.uuidString).abc.4.snap"))
+    }
+
+    func testCipherRoundTripAndTamperDetection() {
+        let key = SymmetricKey(size: .bits256)
+        let sealed = SnapCipher.seal(Data("rahasia".utf8), key: key)!
+        XCTAssertNil(sealed.range(of: Data("rahasia".utf8)), "plaintext tidak boleh terlihat")
+        XCTAssertEqual(SnapCipher.open(sealed, key: key), Data("rahasia".utf8))
+        XCTAssertNil(SnapCipher.open(sealed, key: SymmetricKey(size: .bits256)))
+        var broken = sealed
+        broken[broken.count - 1] ^= 0xFF
+        XCTAssertNil(SnapCipher.open(broken, key: key))
+    }
+
+    func testDiskStoreEncryptsAndDeletes() throws {
+        let store = DiskSnapStore(directory: directory, keys: FixedSnapKey())
+        let entry = SnapEntry(id: UUID(), createdAt: Date(), redactedCount: 1)
+        let png = Data("PNG-ISI-GAMBAR".utf8)
+        XCTAssertTrue(store.save(entry, png: png))
+        let file = try XCTUnwrap(FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).first)
+        XCTAssertNil(try Data(contentsOf: file).range(of: png), "isi di disk harus terenkripsi")
+        XCTAssertEqual(store.loadPNG(id: entry.id), png)
+        // Menimpa dengan jumlah baru tidak meninggalkan file ganda.
+        var updated = entry
+        updated.redactedCount = 5
+        XCTAssertTrue(store.save(updated, png: png))
+        XCTAssertEqual(store.list().count, 1)
+        XCTAssertEqual(store.list().first?.redactedCount, 5)
+        store.delete(id: entry.id)
+        XCTAssertTrue(store.list().isEmpty)
+    }
+
+    func testDiskStoreFailsClosedWithoutKey() {
+        let store = DiskSnapStore(directory: directory, keys: FixedSnapKey(nil))
+        XCTAssertFalse(store.save(SnapEntry(id: UUID(), createdAt: Date(), redactedCount: 0), png: Data([1])))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+    }
+}

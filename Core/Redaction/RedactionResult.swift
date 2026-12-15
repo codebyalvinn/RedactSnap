@@ -10,3 +10,7 @@ struct RedactionResult: Sendable {
     let image: CGImage
     let payload: PasteboardWriter.Payload
 }
+
+extension RedactionResult {
+    var redactedCount: Int { outcome.redactedCount }
+}

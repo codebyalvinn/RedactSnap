@@ -18,6 +18,13 @@ enum PasteboardWriter {
         return Payload(png: png, tiff: tiff)
     }
 
+    /// Dari PNG yang tersimpan (riwayat): ukuran titik mengikuti DPI di dalam PNG.
+    static func payload(fromPNG png: Data) -> Payload? {
+        guard let bitmap = NSBitmapImageRep(data: png),
+              let tiff = bitmap.tiffRepresentation(using: .lzw, factor: 0) else { return nil }
+        return Payload(png: png, tiff: tiff)
+    }
+
     @discardableResult
     static func write(_ payload: Payload, to pasteboard: NSPasteboard = .general) -> Bool {
         let item = NSPasteboardItem()

@@ -1,0 +1,208 @@
+import AppKit
+import Combine
+import ImageIO
+
+/// Riwayat gambar hasil redaksi (Snap Clipboard): simpan, hapus, undo/redo, dan kedaluwarsa otomatis.
+/// Isi gambar tidak pernah ada di RAM di sini; hanya metadata. Tanpa log konten.
+@MainActor
+final class SnapHistory: ObservableObject {
+    private enum Action {
+        case removed([UUID])
+    }
+
+    static let maxEntries = 30
+    static let maxUndoDepth = 10
+
+    /// Entri yang terlihat, terbaru dulu.
+    @Published private(set) var entries: [SnapEntry] = []
+    @Published var retention: SnapRetention {
+        didSet {
+            guard retention != oldValue else { return }
+            defaults.set(retention.rawValue, forKey: SnapRetention.defaultsKey)
+            if retention == .off {
+                store.deleteAll()
+                all = []
+                trashed = []
+                undoStack = []
+                redoStack = []
+            }
+            purgeExpired()
+        }
+    }
+    @Published private(set) var canUndo = false
+    @Published private(set) var canRedo = false
+
+    private let store: SnapStoring
+    private let defaults: UserDefaults
+    private let now: () -> Date
+    private var all: [SnapEntry] = []
+    private var trashed: Set<UUID> = []
+    private var undoStack: [Action] = []
+    private var redoStack: [Action] = []
+    private var timer: Timer?
+
+    init(store: SnapStoring, defaults: UserDefaults = AppDefaults.store, now: @escaping () -> Date = Date.init) {
+        self.store = store
+        self.defaults = defaults
+        self.now = now
+        retention = defaults.string(forKey: SnapRetention.defaultsKey).flatMap(SnapRetention.init) ?? .default
+    }
+
+    /// Dipanggil saat launch: muat yang tersisa, buang yang kedaluwarsa, dan jalankan pembersih berkala.
+    func start() {
+        all = store.list()
+        if retention == .onQuit || retention == .off {
+            store.deleteAll()
+            all = []
+        }
+        purgeExpired()
+        let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.purgeExpired() }
+        }
+        timer.tolerance = 10
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    /// Dipanggil saat quit: yang sudah dihapus user hilang betul, dan mode "saat quit" membersihkan semuanya.
+    func terminate() {
+        timer?.invalidate()
+        if retention == .onQuit || retention == .off {
+            store.deleteAll()
+        } else {
+            trashed.forEach(store.delete)
+        }
+    }
+
+    // MARK: Menyimpan
+
+    /// Mengembalikan id entri baru, atau `nil` bila riwayat mati atau penyimpanan gagal.
+    @discardableResult
+    func add(png: Data, redactedCount: Int) -> UUID? {
+        guard retention != .off else { return nil }
+        let entry = SnapEntry(id: UUID(), createdAt: now(), redactedCount: redactedCount)
+        guard store.save(entry, png: png) else { return nil }
+        all.insert(entry, at: 0)
+        // Entri terlama di luar batas dibuang sungguhan.
+        while all.count > Self.maxEntries, let oldest = all.last {
+            hardDelete(oldest.id)
+        }
+        redoStack.removeAll()
+        refresh()
+        return entry.id
+    }
+
+    /// Hasil toggle di HUD: gambar di riwayat selalu sama dengan yang ada di clipboard.
+    func update(id: UUID, png: Data, redactedCount: Int) {
+        guard let index = all.firstIndex(where: { $0.id == id }) else { return }
+        var entry = all[index]
+        entry.redactedCount = redactedCount
+        guard store.save(entry, png: png) else { return }
+        all[index] = entry
+        refresh()
+    }
+
+    // MARK: Menghapus, undo, redo
+
+    func remove(_ id: UUID) {
+        removeAll(ids: [id])
+    }
+
+    func removeAllEntries() {
+        removeAll(ids: entries.map(\.id))
+    }
+
+    private func removeAll(ids: [UUID]) {
+        let ids = ids.filter { !trashed.contains($0) }
+        guard !ids.isEmpty else { return }
+        trashed.formUnion(ids)
+        push(.removed(ids))
+        redoStack.removeAll()
+        refresh()
+    }
+
+    func undo() {
+        guard case .removed(let ids)? = undoStack.popLast() else { return }
+        trashed.subtract(ids)
+        redoStack.append(.removed(ids))
+        refresh()
+    }
+
+    func redo() {
+        guard case .removed(let ids)? = redoStack.popLast() else { return }
+        trashed.formUnion(ids)
+        undoStack.append(.removed(ids))
+        refresh()
+    }
+
+    private func push(_ action: Action) {
+        undoStack.append(action)
+        // Yang jatuh dari tumpukan undo tidak bisa dipulihkan lagi: hapus sungguhan.
+        while undoStack.count > Self.maxUndoDepth {
+            if case .removed(let ids) = undoStack.removeFirst() {
+                ids.filter(trashed.contains).forEach(hardDelete)
+            }
+        }
+    }
+
+    // MARK: Kedaluwarsa
+
+    func purgeExpired() {
+        if let lifetime = retention.lifetime {
+            let cutoff = now().addingTimeInterval(-lifetime)
+            all.filter { $0.createdAt <= cutoff }.forEach { hardDelete($0.id) }
+        }
+        refresh()
+    }
+
+    private func hardDelete(_ id: UUID) {
+        store.delete(id: id)
+        all.removeAll { $0.id == id }
+        trashed.remove(id)
+    }
+
+    private func refresh() {
+        let live = Set(all.map(\.id))
+        undoStack = undoStack.compactMap { Self.prune($0, keeping: live) }
+        redoStack = redoStack.compactMap { Self.prune($0, keeping: live) }
+        entries = all.filter { !trashed.contains($0.id) }
+        canUndo = !undoStack.isEmpty
+        canRedo = !redoStack.isEmpty
+    }
+
+    private static func prune(_ action: Action, keeping live: Set<UUID>) -> Action? {
+        guard case .removed(let ids) = action else { return action }
+        let remaining = ids.filter(live.contains)
+        return remaining.isEmpty ? nil : .removed(remaining)
+    }
+
+    // MARK: Membaca
+
+    /// Menyalin gambar kembali ke clipboard. `false` bila file hilang atau tidak terbaca.
+    @discardableResult
+    func copy(_ id: UUID, to pasteboard: NSPasteboard = .general) -> Bool {
+        guard let png = store.loadPNG(id: id), let payload = PasteboardWriter.payload(fromPNG: png) else {
+            // Tidak bisa dibuka (kunci hilang atau file rusak): buang agar tidak jadi baris mati.
+            hardDelete(id)
+            refresh()
+            return false
+        }
+        return PasteboardWriter.write(payload, to: pasteboard)
+    }
+
+    /// Thumbnail untuk daftar; dibuat di background dan tidak disimpan di sini.
+    nonisolated func thumbnail(for id: UUID, maxPixel: Int = 160) async -> CGImage? {
+        let store = self.store
+        return await Task.detached(priority: .userInitiated) { () -> CGImage? in
+            guard let png = store.loadPNG(id: id),
+                  let source = CGImageSourceCreateWithData(png as CFData, nil) else { return nil }
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixel
+            ]
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        }.value
+    }
+}

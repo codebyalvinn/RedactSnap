@@ -1,48 +1,99 @@
 import AppKit
 
-/// Ikon menu bar dan menunya (BLUEPRINT §3).
+/// Ikon menu bar. Kliknya membuka panel kaca (Snap Clipboard + menu), bukan NSMenu biasa.
 @MainActor
-final class StatusItemController: NSObject, NSMenuDelegate {
+final class StatusItemController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    private let onRedactArea: () -> Void
-    private let onGrantPermission: () -> Void
     private let permissionDot = NSView()
-    private var grantPermissionItem: NSMenuItem?
     private let licenseGate: LicenseGate
-    private let onEnterLicense: () -> Void
-    private var licenseStatusItem: NSMenuItem?
-    private var enterLicenseItem: NSMenuItem?
+    private let model: MenuModel
+    private var panelController: MenuPanelController?
 
     init(
         isHotKeyAvailable: Bool,
         licenseGate: LicenseGate,
+        history: SnapHistory,
         onRedactArea: @escaping () -> Void,
         onGrantPermission: @escaping () -> Void,
         onEnterLicense: @escaping () -> Void
     ) {
         self.licenseGate = licenseGate
-        self.onEnterLicense = onEnterLicense
-        self.onRedactArea = onRedactArea
-        self.onGrantPermission = onGrantPermission
+        model = MenuModel(history: history, isHotKeyAvailable: isHotKeyAvailable)
         super.init()
 
         let image = NSImage(systemSymbolName: "eye.slash.fill", accessibilityDescription: "RedactSnap")
         image?.isTemplate = true
         statusItem.button?.image = image
-        statusItem.menu = makeMenu(isHotKeyAvailable: isHotKeyAvailable)
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(togglePanel)
+        statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         installPermissionDot()
+
+        // Setiap aksi menutup panel dulu, supaya panel tidak ikut tertangkap atau menutupi jendela baru.
+        func closing(_ action: @escaping () -> Void) -> () -> Void {
+            { [weak self] in
+                self?.panelController?.hide(animated: false)
+                action()
+            }
+        }
+        model.actions = MenuActions(
+            redactArea: closing(onRedactArea),
+            grantPermission: closing(onGrantPermission),
+            enterLicense: closing(onEnterLicense),
+            showAbout: closing {
+                NSApp.activate(ignoringOtherApps: true)
+                NSApp.orderFrontStandardAboutPanel(nil)
+            },
+            quit: closing { NSApp.terminate(nil) }
+        )
+        let controller = MenuPanelController(model: model, anchor: { [weak self] in self?.anchorFrame() ?? .zero },
+                                             willShow: { [weak self] in self?.refreshModel() })
+        controller.onVisibilityChange = { [weak self] visible in
+            self?.statusItem.button?.highlight(visible)
+        }
+        panelController = controller
     }
 
     func setNeedsPermission(_ needsPermission: Bool) {
         permissionDot.isHidden = !needsPermission
-        grantPermissionItem?.isHidden = !needsPermission
+        model.needsPermission = needsPermission
     }
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
+    func closePanel() {
+        panelController?.hide(animated: false)
+    }
+
+    #if DEBUG
+    func showPanelForPreview() {
+        panelController?.show()
+        if ProcessInfo.processInfo.environment["RS_PREVIEW_GUIDE"] != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.panelController?.pinGuideForPreview() }
+        }
+    }
+    #endif
+
+    @objc private func togglePanel() {
+        panelController?.toggle()
+    }
+
+    private func refreshModel() {
         if !permissionDot.isHidden, PermissionGate.isGranted {
             setNeedsPermission(false)
         }
-        updateLicenseItems()
+        model.licenseTitle = licenseGate.menuTitle
+        model.isLicensed = licenseGate.isLicensed
+    }
+
+    /// Letak ikon di layar. Bila ikon tersembunyi (mis. di balik notch), pakai pojok kanan atas layar utama.
+    private func anchorFrame() -> NSRect {
+        if let button = statusItem.button, let window = button.window {
+            let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
+            if NSScreen.screens.contains(where: { $0.frame.intersects(frame) }), frame.width > 0 {
+                return frame
+            }
+        }
+        let area = NSScreen.main?.frame ?? .zero
+        return NSRect(x: area.maxX - 60, y: area.maxY - 24, width: 24, height: 24)
     }
 
     // Subview, bukan digambar ke ikon, agar ikon tetap template (ikut mode terang/gelap).
@@ -60,93 +111,5 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             permissionDot.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -2),
             permissionDot.topAnchor.constraint(equalTo: button.topAnchor, constant: 3)
         ])
-    }
-
-    private func makeMenu(isHotKeyAvailable: Bool) -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        menu.delegate = self
-
-        if !isHotKeyAvailable {
-            menu.addItem(makeDisabledItem("⌘⇧X unavailable", symbol: "exclamationmark.triangle"))
-        }
-
-        let redact = makeItem("Redact Area", action: #selector(redactArea), key: isHotKeyAvailable ? "x" : "")
-        setSymbol("viewfinder", on: redact)
-        redact.keyEquivalentModifierMask = [.command, .shift]
-        menu.addItem(redact)
-
-        let grant = makeItem("Grant Screen Recording…", action: #selector(grantPermission), key: "")
-        setSymbol("lock.shield", on: grant)
-        grant.isHidden = true
-        menu.addItem(grant)
-        grantPermissionItem = grant
-        menu.addItem(.separator())
-
-        let status = makeDisabledItem("")
-        menu.addItem(status)
-        licenseStatusItem = status
-        let enter = makeItem("Enter License Key…", action: #selector(enterLicense), key: "")
-        setSymbol("key", on: enter)
-        menu.addItem(enter)
-        enterLicenseItem = enter
-        updateLicenseItems()
-        menu.addItem(.separator())
-
-        let about = makeItem("About RedactSnap", action: #selector(showAbout), key: "")
-        setSymbol("info.circle", on: about)
-        menu.addItem(about)
-        let quit = makeItem("Quit", action: #selector(quit), key: "q")
-        setSymbol("power", on: quit)
-        menu.addItem(quit)
-        return menu
-    }
-
-    private func updateLicenseItems() {
-        licenseStatusItem?.title = licenseGate.menuTitle
-        if let licenseStatusItem {
-            setSymbol(licenseGate.isLicensed ? "checkmark.seal" : "hourglass", on: licenseStatusItem)
-        }
-        enterLicenseItem?.isHidden = licenseGate.isLicensed
-    }
-
-    private func makeItem(_ title: String, action: Selector, key: String) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
-        item.target = self
-        return item
-    }
-
-    private func setSymbol(_ name: String, on item: NSMenuItem) {
-        item.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
-    }
-
-    private func makeDisabledItem(_ title: String, symbol: String? = nil) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        if let symbol {
-            setSymbol(symbol, on: item)
-        }
-        item.isEnabled = false
-        return item
-    }
-
-    @objc private func redactArea() {
-        onRedactArea()
-    }
-
-    @objc private func grantPermission() {
-        onGrantPermission()
-    }
-
-    @objc private func enterLicense() {
-        onEnterLicense()
-    }
-
-    @objc private func showAbout() {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.orderFrontStandardAboutPanel(nil)
-    }
-
-    @objc private func quit() {
-        NSApp.terminate(nil)
     }
 }

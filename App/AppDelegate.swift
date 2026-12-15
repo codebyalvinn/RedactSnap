@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hud = HUDPresenter()
     private let licenseGate = LicenseGate(defaults: AppDefaults.store)
     private var licenseWindow: LicenseWindow?
+    private let history = SnapHistory(store: DiskSnapStore(directory: DiskSnapStore.defaultDirectory(suffix: AppDefaults.suite),
+                                                           keys: KeychainSnapKey()))
     /// Menandai redaksi terbaru, agar hasil lama yang telat tidak menimpa clipboard.
     private var generation = 0
 
@@ -33,10 +35,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.hotKeyManager = hotKeyManager
         warmUp.start()
         DragFileStore().cleanUp()
+        history.start()
 
         statusItemController = StatusItemController(
             isHotKeyAvailable: appState.isHotKeyAvailable,
             licenseGate: licenseGate,
+            history: history,
             onRedactArea: { [weak self] in self?.redactArea() },
             onGrantPermission: { [weak self] in self?.showPermissionWindow() },
             onEnterLicense: { [weak self] in self?.showLicenseWindow() }
@@ -45,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         DragFileStore().cleanUp()
+        history.terminate()
     }
 
     /// Titik masuk tunggal untuk hotkey dan menu.
@@ -63,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         guard !selectionOverlay.isActive else { return }
+        statusItemController?.closePanel()
         hud.dismiss(animated: false)
         logWindowCount("before overlay")
         selectionOverlay.begin { [weak self] selection in
@@ -120,7 +126,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             licenseGate.recordSuccessfulRedaction()
             let milliseconds = Int(Date().timeIntervalSince(started) * 1000)
             logger.notice("redaction done: \(String(describing: result.outcome), privacy: .public), \(result.image.width, privacy: .public)x\(result.image.height, privacy: .public) px, \(milliseconds, privacy: .public) ms")
-            hud.show(HUDModel(result: result, write: { PasteboardWriter.write($0) }), flyingFrom: area)
+            let model = HUDModel(result: result, write: { PasteboardWriter.write($0) })
+            let snapID = history.add(png: result.payload.png, redactedCount: result.redactedCount)
+            if let snapID {
+                // Toggle di HUD ikut memperbarui gambar di Snap Clipboard.
+                model.onCommit = { [weak history] payload, outcome in
+                    history?.update(id: snapID, png: payload.png, redactedCount: outcome.redactedCount)
+                }
+            }
+            hud.show(model, flyingFrom: area)
         } catch RedactionError.unreadable {
             guard current == generation else { return }
             logger.error("redaction failed: text unreadable")
