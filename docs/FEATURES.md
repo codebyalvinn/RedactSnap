@@ -227,10 +227,12 @@ Semua hook berikut tidak aktif di Release.
 
 | Variabel lingkungan | Fungsi |
 |---|---|
-| `RS_PREVIEW` | `permission`, `permission-waiting`, `permission-restart`, `license`, `license-error`, `license-activated`, `menu-trial`, `shelf`, `shelf-empty`, `shelf-menu`, `recall` (gambar contoh sintetis) |
+| `RS_PREVIEW` | `permission`, `permission-waiting`, `permission-restart`, `license`, `license-error`, `license-activated`, `menu-trial`, `shelf`, `shelf-empty`, `shelf-menu`, `shelf-guide`, `recall`, `toast`, `hud`, `hud-expanded`, `hud-clean`, `hud-unreadable`, `hud-preparing`, `editor-live`, `editor-committed`, `editor-unreadable` (gambar contoh sintetis) |
+| `RS_PREVIEW_KEY` | Pintasan alat untuk pratinjau editor, mis. `B` |
+| `RS_FAIL_OCR` | Paksa OCR gagal, untuk menguji jalur sensor manual |
 | `RS_APPEARANCE` | `light` / `dark` |
 | `RS_SLOW_MOTION` | Perlambat animasi N× |
-| `RS_REDUCE_MOTION`, `RS_REDUCE_TRANSPARENCY` | Paksa mode aksesibilitas |
+| `RS_REDUCE_MOTION`, `RS_REDUCE_TRANSPARENCY`, `RS_INCREASE_CONTRAST` | Paksa mode aksesibilitas |
 | `RS_DEFAULTS_SUITE` | Pisahkan trial/lisensi/retensi dan folder riwayat per instance uji |
 | `RS_LICENSE_LABEL` | Ganti label perangkat yang dikirim ke Polar |
 
@@ -320,3 +322,53 @@ project.yml          Spesifikasi XcodeGen
 | `UI/Editor/EditorController.swift`, `EditorWindow.swift`, `EditorDocument.swift`, `EditorTool.swift` | Siklus hidup, jendela, pemilik gambar |
 | `UI/Editor/EditorView.swift`, `EditorToolbar.swift`, `EditorStatusBar.swift`, `EditorConfirmStrip.swift`, `EditorCanvasView.swift` | Tampilan |
 | `UI/HUD/HUDEditButton.swift` | Tombol Edit di header Quick-HUD |
+
+## 20. Kasus tepi dan aksesibilitas (H6S3, 2026-12-16)
+
+Cara cek: **app** = dijalankan otomatis di app nyata (instance uji), **test** = unit test, **kode** = dibaca saja, **alvin** = menunggu cek alvin.
+
+### Kasus tepi
+| Kasus | Hasil | Cara cek |
+|---|---|---|
+| Capture baru saat editor terbuka | Editor tetap ada, HUD tampil | app |
+| Edit snap lain saat editor punya perubahan | Editor lama dipertahankan | app |
+| `Esc` dengan perubahan | Strip "Discard edits?"; Discard menutup | app |
+| HUD hilang saat serah terima ke editor | Timer dibatalkan sebelum serah terima | kode |
+| Edit saat toggle HUD masih dirender | Edit nonaktif sampai render selesai | kode |
+| Monitor dicabut saat editor terbuka | Diserahkan ke sistem | alvin |
+| Space lain / app fullscreen | `moveToActiveSpace` + `fullScreenAuxiliary` | alvin |
+| `⌘Q` dengan perubahan di editor | Dibuang tanpa dialog; editor tidak menulis disk | kode |
+| Retensi On quit / Don't keep | Tidak berubah | test (On quit, timer); quit sungguhan: alvin |
+| Entri riwayat v1 | Terbaca, tersimpan ulang sebagai v2 | test (payload v1/v2) |
+| Tangkapan 48×40 px | HUD dan editor terbuka, piksel tajam | app |
+| > 24 MP atau sisi > 8192 px | Edit nonaktif | test |
+| Crop membuang semua sensor | Boleh; kecuali saat OCR gagal (ditolak) | test |
+| Semua kotak dibuka lalu Done | Boleh | kode |
+| Riwayat tidak bisa ditulis (kunci Keychain hilang) | Clipboard tetap terisi; editor memberi tahu "Copied, but couldn't save to history" | test (penyimpanan menolak); kunci hilang sungguhan belum |
+| Copy Text gagal membaca | "Couldn't read text", tidak ada yang disalin | kode |
+| OCR gagal saat capture | Tidak ada yang disalin. HUD menawarkan Edit; `⌘↩`, `⌘C`, `⇧⌘C`, Done ditolak sampai ada sensor manual | app + test |
+| Teks berpola yang terpisah spasi (kartu `4111 1111 …`) di snap lama | Tidak ikut tersalin | test |
+| Trial habis | Capture membuka jendela lisensi; editor dari riwayat tetap jalan | app |
+| Izin ditolak | Modal sekali, lalu titik kuning | diuji di H1S2 |
+| Jendela DRM | Gambar hitam apa adanya | belum diuji |
+| Hotkey bentrok | Menu menampilkan "unavailable" | kode |
+
+### Aksesibilitas
+| Butir | Hasil |
+|---|---|
+| Label VoiceOver: HUD, shelf, Recall, editor | ✅ dibaca lewat API Accessibility: semua tombol berlabel, nama alat + pintasan; kartu shelf punya aksi Copy, Edit, Delete |
+| Label VoiceOver: flyout, izin, lisensi, toast | Dibaca dari kode saja |
+| Pengumuman (hasil HUD, item terpilih, pesan editor, error lisensi) | Dibangun; terdengar atau tidaknya: alvin |
+| Reduce Transparency | ✅ semua permukaan solid (Light) |
+| Increase Contrast | ✅ biru ≥ 6,28:1, garis tepi panel lebih tegas. Teks merah dan oranye tetap < 4,5:1 |
+| Kontras ≥ 4,5:1 di mode biasa | ❌ biru merek 3,60–3,72:1; lihat U1 di `docs/UX-PROPOSALS-H6.md` |
+| Reduce Motion | Jalur kode diperiksa, hanya fade; alvin untuk cek visual |
+| Keyboard penuh dan ring fokus | Shelf, Recall, editor punya pintasan. Kotak OCR di editor tidak bisa dipilih dengan keyboard (U3). Ring fokus: alvin |
+
+### Lingkungan
+| Butir | Hasil |
+|---|---|
+| Multi-monitor, origin negatif | Geometri shelf, Genie, seleksi: test. Layar kedua sungguhan: alvin |
+| Campuran Retina/non-Retina | test; alvin |
+| Ikon status tersembunyi | Shelf, toast, dan Genie memakai pojok kanan atas layar utama (kode); alvin |
+| Light/Dark berganti saat panel terbuka | Warna dinamis (kode); alvin |

@@ -164,3 +164,6 @@ Selesai: P0-1, P1-4 (build berikutnya; DMG 1.0.0 lama belum diganti), P2-1, P2-2
 
 ## 9. Status setelah H6S2
 Selesai: P1-1, P1-2, P2-4, P2-6. P1-3 sebagian: 1848 → 1617 ms, sisanya waktu Vision. Angka lengkap: `docs/PERF-H6.md`.
+
+## 10. Status setelah H6S3
+Selesai: P2-5, P2-7, P2-8, P2-9, P2-10, P2-12, P3-3, P3-4. Detail: `docs/FEATURES.md` §20.
