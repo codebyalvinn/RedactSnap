@@ -41,6 +41,40 @@ final class SnapHistoryTests: XCTestCase {
         XCTAssertTrue(store.list().isEmpty, "file harus ikut terhapus")
     }
 
+    /// Idle tanpa gambar = tanpa timer; ada gambar = satu timer sekali jalan ke kedaluwarsa terdekat.
+    func testPurgeTimerExistsOnlyWhileSomethingCanExpire() throws {
+        let history = makeHistory()
+        history.start()
+        defer { history.terminate() }
+        XCTAssertNil(history.timer)
+        let id = try XCTUnwrap(history.add(png: Data([1]), redactedCount: 1))
+        let timer = try XCTUnwrap(history.timer)
+        XCTAssertEqual(timer.timeInterval, 0, "tidak berulang")
+        XCTAssertEqual(timer.fireDate.timeIntervalSinceNow, 3600.5, accuracy: 2)
+        history.retention = .fiveMinutes
+        XCTAssertEqual(try XCTUnwrap(history.timer).fireDate.timeIntervalSinceNow, 300.5, accuracy: 2)
+        history.retention = .onQuit
+        XCTAssertNil(history.timer, "tanpa batas waktu")
+        history.retention = .fiveMinutes
+        XCTAssertNotNil(history.timer)
+        history.remove(id)
+        XCTAssertNotNil(history.timer, "masih bisa di-undo, jadi file tetap harus kedaluwarsa")
+        clock.addTimeInterval(301)
+        history.purgeExpired()
+        XCTAssertNil(history.timer)
+    }
+
+    func testTimerFiringDeletesTheExpiredSnap() async throws {
+        let history = SnapHistory(store: store, defaults: defaults)
+        _ = store.save(SnapEntry(id: UUID(), createdAt: Date().addingTimeInterval(-3599.5), redactedCount: 1), payload: Data([1]))
+        history.start()
+        defer { history.terminate() }
+        XCTAssertEqual(history.entries.count, 1)
+        for _ in 0..<60 where !history.entries.isEmpty { try await Task.sleep(nanoseconds: 100_000_000) }
+        XCTAssertTrue(history.entries.isEmpty)
+        XCTAssertTrue(store.list().isEmpty)
+    }
+
     /// Mengubah batas jadi lebih pendek tidak menghapus gambar lama: jam mulai dari saat batas diubah.
     func testShorterRetentionRestartsTheClockFromTheChange() {
         let history = makeHistory()

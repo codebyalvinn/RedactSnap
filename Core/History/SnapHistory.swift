@@ -42,7 +42,9 @@ final class SnapHistory: ObservableObject {
     private var trashed: Set<UUID> = []
     private var undoStack: [Action] = []
     private var redoStack: [Action] = []
-    private var timer: Timer?
+    /// Satu kali jalan, tepat saat gambar berikutnya kedaluwarsa; `nil` bila tidak ada yang perlu ditunggu.
+    private(set) var timer: Timer?
+    private var observers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
     /// Kapan batas auto-delete terakhir diubah; `nil` = tidak pernah (umur dihitung dari saat gambar diambil).
     private var retentionChangedAt: Date?
 
@@ -56,7 +58,7 @@ final class SnapHistory: ObservableObject {
         }
     }
 
-    /// Dipanggil saat launch: muat yang tersisa, buang yang kedaluwarsa, dan jalankan pembersih berkala.
+    /// Dipanggil saat launch: muat yang tersisa, buang yang kedaluwarsa, dan jadwalkan pembersihan.
     func start() {
         all = store.list()
         if retention == .onQuit || retention == .off {
@@ -64,17 +66,23 @@ final class SnapHistory: ObservableObject {
             all = []
         }
         purgeExpired()
-        let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.purgeExpired() }
-        }
-        timer.tolerance = 10
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        // Timer berhenti selama Mac tidur: periksa lagi saat bangun dan saat jam sistem diubah.
+        let workspace = NSWorkspace.shared.notificationCenter
+        observers = [
+            (workspace, workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.purgeExpired() }
+            }),
+            (.default, NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.purgeExpired() }
+            })
+        ]
     }
 
     /// Dipanggil saat quit: yang sudah dihapus user hilang betul, dan mode "saat quit" membersihkan semuanya.
     func terminate() {
         timer?.invalidate()
+        observers.forEach { $0.center.removeObserver($0.token) }
+        observers = []
         if retention == .onQuit || retention == .off {
             store.deleteAll()
         } else {
@@ -170,11 +178,29 @@ final class SnapHistory: ObservableObject {
 
     func purgeExpired() {
         if let lifetime = retention.lifetime {
-            let cutoff = now().addingTimeInterval(-lifetime)
-            // Umur untuk kedaluwarsa = sejak gambar diambil, atau sejak batas diubah bila itu lebih baru.
-            all.filter { max($0.createdAt, retentionChangedAt ?? .distantPast) <= cutoff }.forEach { hardDelete($0.id) }
+            let current = now()
+            all.filter { Self.expiry(of: $0, lifetime: lifetime, changedAt: retentionChangedAt) <= current }
+                .forEach { hardDelete($0.id) }
         }
         refresh()
+    }
+
+    /// Umur dihitung sejak gambar diambil, atau sejak batas diubah bila itu lebih baru.
+    private static func expiry(of entry: SnapEntry, lifetime: TimeInterval, changedAt: Date?) -> Date {
+        max(entry.createdAt, changedAt ?? .distantPast).addingTimeInterval(lifetime)
+    }
+
+    private func scheduleNextPurge() {
+        timer?.invalidate()
+        timer = nil
+        guard let lifetime = retention.lifetime,
+              let next = all.map({ Self.expiry(of: $0, lifetime: lifetime, changedAt: retentionChangedAt) }).min() else { return }
+        let timer = Timer(timeInterval: max(next.timeIntervalSince(now()), 0) + 0.5, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.purgeExpired() }
+        }
+        timer.tolerance = 2
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     private func hardDelete(_ id: UUID) {
@@ -190,6 +216,7 @@ final class SnapHistory: ObservableObject {
         entries = all.filter { !trashed.contains($0.id) }
         canUndo = !undoStack.isEmpty
         canRedo = !redoStack.isEmpty
+        scheduleNextPurge()
     }
 
     private static func prune(_ action: Action, keeping live: Set<UUID>) -> Action? {

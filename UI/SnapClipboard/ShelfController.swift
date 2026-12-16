@@ -22,6 +22,7 @@ final class ShelfController: NSObject {
     var eventMonitors: [Any] = []
     var spaceObserver: NSObjectProtocol?
     private var observers: [AnyCancellable] = []
+    private var historyObserver: AnyCancellable?
     var scrollObserver: NSObjectProtocol?
     var scrollView: NSScrollView?
     var lastScrollX: CGFloat = 0
@@ -60,6 +61,10 @@ final class ShelfController: NSObject {
         model.onGuideHover = { [weak self] inside in self?.guideLogic.triggerHover(inside); self?.updateGuide() }
         model.onGuideClick = { [weak self] in self?.guideLogic.click(); self?.updateGuide(immediately: true) }
         model.onCardDragBegan = { [weak self] id, _ in self?.cardDragBegan(id) }
+        historyObserver = model.history.$entries.dropFirst().removeDuplicates().sink { [weak self] _ in
+            // Snap dihapus atau kedaluwarsa selagi shelf tertutup: potretnya tidak boleh tertinggal di RAM.
+            if self?.shelf == nil { self?.lastClosed = nil }
+        }
         model.onCardDrag = { [weak self] id, phase in self?.cardDrag(id, phase) }
     }
 

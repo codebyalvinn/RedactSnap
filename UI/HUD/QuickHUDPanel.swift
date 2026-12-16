@@ -32,11 +32,12 @@ final class QuickHUDPanel: NSPanel {
         isReleasedWhenClosed = false
         animationBehavior = .none
         // Jendela diubah ukurannya oleh isi SwiftUI (kiri-atas tetap): kembalikan ke pojok kanan-bawah seketika.
-        NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: self, queue: .main) { [weak self] _ in
+        resizeObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: self, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reanchor() }
         }
     }
 
+    private var resizeObserver: NSObjectProtocol?
     private var isRefitting = false
 
     private func reanchor() {
@@ -157,6 +158,8 @@ final class QuickHUDPanel: NSPanel {
     }
 
     private func release() {
+        if let resizeObserver { NotificationCenter.default.removeObserver(resizeObserver) }
+        resizeObserver = nil
         orderOut(nil)
         contentView = nil
         close()
