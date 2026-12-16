@@ -9,18 +9,11 @@ extension EditorCanvasView {
     /// Kotak OCR di bawah kursor; target minimal 12 pt di kanvas.
     private func regionID(at event: NSEvent) -> Int? {
         guard let document, document.mode == .live, document.tool == .select else { return nil }
-        let point = convert(event.locationInWindow, from: nil)
-        let visible = visible
-        var best: (id: Int, area: CGFloat)?
-        for region in document.state.autoRegions {
-            var rect = EditorGeometry.canvasRect(fromImage: region.rect, display: displayArea, visible: visible)
-            if rect.width < 12 { rect = rect.insetBy(dx: (rect.width - 12) / 2, dy: 0) }
-            if rect.height < 12 { rect = rect.insetBy(dx: 0, dy: (rect.height - 12) / 2) }
-            guard rect.contains(point) else { continue }
-            let area = rect.width * rect.height
-            if best.map({ area < $0.area }) ?? true { best = (region.id, area) }
+        let rects = document.state.autoRegions.map {
+            EditorGeometry.canvasRect(fromImage: $0.rect, display: displayArea, visible: visible)
         }
-        return best?.id
+        return EditorGeometry.smallestHit(at: convert(event.locationInWindow, from: nil), in: rects)
+            .map { document.state.autoRegions[$0].id }
     }
 
     override func mouseMoved(with event: NSEvent) {
@@ -92,15 +85,6 @@ extension EditorCanvasView {
         }
     }
 
-    private static func isBigEnough(_ kind: AnnotationKind) -> Bool {
-        let minSide = EditorLimits.minShapeSide
-        switch kind {
-        case .arrow(let a, let b): return hypot(a.x - b.x, a.y - b.y) >= minSide
-        case .rectangle(let r), .highlight(let r): return r.width >= minSide && r.height >= minSide
-        default: return true
-        }
-    }
-
     private func clamped(_ point: CGPoint) -> CGPoint {
         let size = document?.imageSize ?? .zero
         return CGPoint(x: min(max(point.x, 0), size.width), y: min(max(point.y, 0), size.height))
@@ -129,7 +113,7 @@ extension EditorCanvasView {
                 draftNote = .arrow(from: start, to: end)
             case .rectangle, .highlight:
                 let r = shift ? AnnotationMetrics.squareRect(from: start, to: end)
-                              : CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(start.x - end.x), height: abs(start.y - end.y))
+                              : EditorGeometry.rect(from: start, to: end)
                 let clip = r.intersection(CGRect(origin: .zero, size: document.imageSize))
                 draftNote = document.tool == .rectangle ? .rectangle(clip) : .highlight(clip)
             default: break
@@ -138,7 +122,7 @@ extension EditorCanvasView {
             return
         case .newBox(let start):
             let end = clamped(point)
-            draftRect = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(start.x - end.x), height: abs(start.y - end.y))
+            draftRect = EditorGeometry.rect(from: start, to: end)
             refresh()
             return
         case .stroke:
@@ -182,7 +166,7 @@ extension EditorCanvasView {
         case .newBox:
             if let rect = draftRect { document.addRedaction(rect) }
         case .newNote:
-            if let kind = draftNote, Self.isBigEnough(kind) { document.addShape(kind) }
+            if let kind = draftNote, kind.isLargeEnough { document.addShape(kind) }
         case .text where document.tool == .textBlur:
             document.blurSelectedWords()
         case .stroke:

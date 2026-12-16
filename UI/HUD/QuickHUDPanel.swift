@@ -97,13 +97,9 @@ final class QuickHUDPanel: NSPanel {
     func refit(animated: Bool) {
         guard let hosting = contentView else { return }
         hosting.layoutSubtreeIfNeeded()
-        let size = hosting.fittingSize
-        var target = NSRect(x: anchor.x - size.width, y: anchor.y, width: size.width, height: size.height)
         // Tidak pernah keluar dari area layar yang terlihat.
-        if let area = (screen ?? NSScreen.main)?.visibleFrame {
-            target.origin.x = min(max(target.origin.x, area.minX), area.maxX - target.width)
-            target.origin.y = min(max(target.origin.y, area.minY), area.maxY - target.height)
-        }
+        let target = HUDLayout.anchoredFrame(size: hosting.fittingSize, anchor: anchor,
+                                             area: (screen ?? NSScreen.main)?.visibleFrame)
         guard target != frame else { return }
         isRefitting = true
         defer { if !(animated && !Motion.isReduced) { isRefitting = false } }

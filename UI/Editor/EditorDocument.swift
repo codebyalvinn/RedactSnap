@@ -53,16 +53,13 @@ final class EditorDocument: ObservableObject {
     var canvasBounds: CGRect = .zero {
         didSet { if oldValue.size != canvasBounds.size { objectWillChange.send() } }
     }
-    static let maxPercent: CGFloat = 800
-    static let zoomStep: CGFloat = 1.25
 
     private var fitFactor: CGFloat {
         let fit = EditorGeometry.displayRect(visible: visibleRect, in: canvasBounds)
         return visibleRect.width > 0 ? fit.width / visibleRect.width : 1
     }
     /// 100% = ukuran asli (1 piksel gambar = 1 piksel layar).
-    var zoomPercent: Int { Int((fitFactor * zoom * scale * 100).rounded()) }
-    private var maxZoom: CGFloat { max(1, (Self.maxPercent / 100 / scale) / max(fitFactor, 0.0001)) }
+    var zoomPercent: Int { EditorZoom.percent(zoom: zoom, fit: fitFactor, scale: scale) }
 
     var displayRect: CGRect {
         EditorGeometry.displayRect(visible: visibleRect, in: canvasBounds, zoom: zoom, pan: pan)
@@ -71,7 +68,7 @@ final class EditorDocument: ObservableObject {
     /// Zoom ke `value` (kelipatan dari "pas"), titik `anchor` (kanvas) tetap di tempatnya; pusat bila nil.
     func setZoom(_ value: CGFloat, anchor: CGPoint? = nil) {
         guard canvasBounds.width > 0 else { return }
-        let target = min(max(value, 1), maxZoom)
+        let target = EditorZoom.clamped(value, fit: fitFactor, scale: scale)
         guard abs(target - zoom) > 0.0001 else { return }
         let point = anchor ?? CGPoint(x: canvasBounds.midX, y: canvasBounds.midY)
         let result = EditorGeometry.zoomed(visible: visibleRect, bounds: canvasBounds, zoom: zoom, pan: pan, to: target, anchor: point)
@@ -80,15 +77,12 @@ final class EditorDocument: ObservableObject {
         updatePreviewResolution()
     }
 
-    func zoomIn(anchor: CGPoint? = nil) { setZoom(zoom * Self.zoomStep, anchor: anchor) }
-    func zoomOut(anchor: CGPoint? = nil) { setZoom(zoom / Self.zoomStep, anchor: anchor) }
+    func zoomIn(anchor: CGPoint? = nil) { setZoom(zoom * EditorZoom.step, anchor: anchor) }
+    func zoomOut(anchor: CGPoint? = nil) { setZoom(zoom / EditorZoom.step, anchor: anchor) }
     func zoomToFit() { setZoom(1); pan = .zero }
 
     /// Ukuran asli (100%).
-    func zoomToActualSize() {
-        let actual = 1 / scale / max(fitFactor, 0.0001)
-        setZoom(actual)
-    }
+    func zoomToActualSize() { setZoom(EditorZoom.actualSizeZoom(fit: fitFactor, scale: scale)) }
 
     func panBy(_ delta: CGSize) {
         guard zoom > 1 else { return }

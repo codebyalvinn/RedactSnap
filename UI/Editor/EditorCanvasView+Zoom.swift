@@ -19,10 +19,7 @@ extension EditorCanvasView {
         CATransaction.setDisableActions(true)
         loupeLayer.contents = image
         loupeLabel.string = "\(color.hex)   \(color.rgbText.dropFirst(4).dropLast())"
-        // Di kanan-bawah kursor; berbalik bila mepet tepi.
-        var origin = CGPoint(x: canvas.x + 22, y: canvas.y + 22)
-        if origin.x + 117 > bounds.maxX { origin.x = canvas.x - 22 - 117 }
-        if origin.y + 117 + 24 > bounds.maxY { origin.y = canvas.y - 22 - 117 - 24 }
+        let origin = EditorGeometry.loupeOrigin(cursor: canvas, side: 117, label: 24, in: bounds)
         loupeLayer.position = CGPoint(x: origin.x + 58.5, y: origin.y + 58.5)
         loupeLabel.position = CGPoint(x: origin.x + 58.5, y: origin.y + 117 + 14)
         loupeLayer.isHidden = false; loupeLabel.isHidden = false

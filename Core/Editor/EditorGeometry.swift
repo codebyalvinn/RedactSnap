@@ -177,6 +177,36 @@ enum EditorGeometry {
         }
     }
 
+    /// Persegi dari dua titik berseberangan, arah seret apa pun.
+    static func rect(from a: CGPoint, to b: CGPoint) -> CGRect {
+        CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+    }
+
+    /// Target klik minimal `side` pt, diperluas merata ke dua sisi.
+    static func hitRect(_ rect: CGRect, minSide side: CGFloat = 12) -> CGRect {
+        rect.insetBy(dx: min(0, (rect.width - side) / 2), dy: min(0, (rect.height - side) / 2))
+    }
+
+    /// Indeks kotak terkecil (koordinat kanvas) yang memuat `point`, supaya kotak token menang atas kotak barisnya.
+    static func smallestHit(at point: CGPoint, in rects: [CGRect]) -> Int? {
+        var best: (index: Int, area: CGFloat)?
+        for (index, rect) in rects.enumerated() {
+            let target = hitRect(rect)
+            guard target.contains(point) else { continue }
+            let area = target.width * target.height
+            if best.map({ area < $0.area }) ?? true { best = (index, area) }
+        }
+        return best?.index
+    }
+
+    /// Pojok kiri-atas lup: kanan-bawah kursor, berbalik bila mepet tepi. `label` = ruang teks di bawah lup.
+    static func loupeOrigin(cursor: CGPoint, side: CGFloat, label: CGFloat, gap: CGFloat = 22, in bounds: CGRect) -> CGPoint {
+        var origin = CGPoint(x: cursor.x + gap, y: cursor.y + gap)
+        if origin.x + side > bounds.maxX { origin.x = cursor.x - gap - side }
+        if origin.y + side + label > bounds.maxY { origin.y = cursor.y - gap - side - label }
+        return origin
+    }
+
     /// Pembulatan ke piksel utuh di dalam gambar, untuk crop final.
     static func pixelCrop(_ rect: CGRect, in size: CGSize) -> CGRect {
         let bounds = CGRect(origin: .zero, size: size)

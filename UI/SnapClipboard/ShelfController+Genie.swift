@@ -5,16 +5,14 @@ import ScreenCaptureKit
 
 /// Membuka shelf lewat Genie terbalik, dan potret jendela untuknya.
 extension ShelfController {
+    func signature(frame: CGRect) -> String {
+        ShelfSnapshotSignature.make(ids: model.history.entries.map(\.id), date: Date(),
+                                    appearance: NSApp.effectiveAppearance.name.rawValue, size: frame.size)
+    }
+
     /// Shelf keluar dari ikon menu bar (Genie terbalik). Potret diambil dari jendela asli lewat
     /// ScreenCaptureKit (bukan `cacheDisplay`, yang menumpuk semua kartu SwiftUI di satu tempat).
     /// Selama potret diambil, jendela "diparkir" dengan hanya 1 pt tersisa di tepi bawah layar.
-    func signature(frame: CGRect) -> String {
-        let ids = model.history.entries.map { $0.id.uuidString }.joined(separator: ",")
-        let minute = Int(Date().timeIntervalSince1970 / 60)
-        let appearance = NSApp.effectiveAppearance.name.rawValue
-        return "\(ids)|\(minute)|\(appearance)|\(Int(frame.width))x\(Int(frame.height))"
-    }
-
     func openWithGenie(_ panel: MenuPanel, frame: CGRect) {
         guard #available(macOS 14, *) else { return openWithGenieLegacy(panel, frame: frame) }
         // Isi sama dengan penutupan terakhir: mulai Genie sekarang juga (tanpa menunggu potret baru).

@@ -112,84 +112,58 @@ final class EditorController: NSObject, NSWindowDelegate {
     // MARK: Keyboard
 
     private func handleKey(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
+              let command = EditorShortcuts.plain(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers,
+                                                  shift: event.modifierFlags.contains(.shift)) else { return false }
+        return perform(command)
+    }
+
+    private func handleCommandKey(_ event: NSEvent) -> Bool {
+        guard let command = EditorShortcuts.command(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers,
+                                                    shift: event.modifierFlags.contains(.shift)) else { return false }
+        return perform(command)
+    }
+
+    /// `false` = tidak berlaku di keadaan sekarang; tombol diteruskan ke sistem.
+    private func perform(_ command: EditorCommand) -> Bool {
         guard let document else { return false }
-        let flags = event.modifierFlags.intersection([.command, .option, .control])
-        guard flags.isEmpty else { return false }
-        switch event.keyCode {
-        case 51, 117: // ⌫ / ⌦
+        switch command {
+        case .tool(let tool): document.selectTool(tool)
+        case .color(let index): document.setColor(index)
+        case .cycleStyle: document.cycleStyle()
+        case .delete:
             guard document.selection != nil else { return false }
             document.deleteSelection()
-            return true
-        case 53: // Esc
+        case .nudge(let dx, let dy):
+            guard document.selection != nil, document.tool == .select else { return false }
+            document.nudgeSelection(dx: dx, dy: dy)
+        case .escape:
             if document.isConfirmingDiscard { close() }
             else if document.tool == .crop { document.cancelCrop() }
             else if document.selection != nil { document.selection = nil }
             else if document.tool != .select { document.selectTool(.select) }
             else { requestClose() }
-            return true
-        case 123, 124, 125, 126: // ← → ↓ ↑ menggeser item terpilih
-            guard document.selection != nil, document.tool == .select else { return false }
-            let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
-            switch event.keyCode {
-            case 123: document.nudgeSelection(dx: -step, dy: 0)
-            case 124: document.nudgeSelection(dx: step, dy: 0)
-            case 125: document.nudgeSelection(dx: 0, dy: step)
-            default: document.nudgeSelection(dx: 0, dy: -step)
-            }
-            return true
-        case 36, 76: // ↩
+        case .confirm:
             if document.isConfirmingDiscard { document.isConfirmingDiscard = false }
             else if document.tool == .crop { document.selectTool(.select) }
             else { finish(closeAfter: true) }
-            return true
-        default:
-            break
-        }
-        switch event.charactersIgnoringModifiers?.lowercased() {
-        case "v": document.selectTool(.select); return true
-        case "c": document.selectTool(.crop); return true
-        case "b":
-            // `⇧B` ganti gaya sensor; `B` alat kotak sensor.
-            if event.modifierFlags.contains(.shift) { document.cycleStyle() } else { document.selectTool(.box) }
-            return true
-        case "r": document.selectTool(.rectangle); return true
-        case "a": document.selectTool(.arrow); return true
-        case "h": document.selectTool(.highlight); return true
-        case "x": document.selectTool(.privacy); return true
-        case "i": document.selectTool(.picker); return true
-        case "s": document.selectTool(.textBlur); return true
-        case "p": document.selectTool(.pen); return true
-        case "m": document.selectTool(.marker); return true
-        case "t": document.selectTool(.text); return true
-        case "1", "2", "3", "4", "5":
-            guard let digit = event.charactersIgnoringModifiers.flatMap({ Int($0) }) else { return false }
-            document.setColor(digit)
-            return true
-        default: return false
-        }
-    }
-
-    private func handleCommandKey(_ event: NSEvent) -> Bool {
-        guard let document else { return false }
-        let shift = event.modifierFlags.contains(.shift)
-        if event.keyCode == 36 || event.keyCode == 76 { finish(closeAfter: true); return true }
-        switch event.charactersIgnoringModifiers?.lowercased() {
-        case "z": shift ? document.redo() : document.undo(); return true
-        case "w": requestClose(); return true
-        case "c":
+        case .done: finish(closeAfter: true)
+        case .close: requestClose()
+        case .undo: document.undo()
+        case .redo: document.redo()
+        case .copy:
             // Alat Salin Teks: teks terpilih (atau semua); selain itu gambar hasil.
-            if shift { document.copyAllText() }          // ⇧⌘C: semua teks yang boleh disalin
-            else if document.tool == .text { document.copyText() } else { finish(closeAfter: false) }
-            return true
-        case "=", "+": document.zoomIn(); return true
-        case "-": document.zoomOut(); return true
-        case "0": document.zoomToFit(); return true
-        case "1": document.zoomToActualSize(); return true
-        case "a" where document.tool == .text:
+            if document.tool == .text { document.copyText() } else { finish(closeAfter: false) }
+        case .copyAllText: document.copyAllText()
+        case .selectAll:
+            guard document.tool == .text else { return false }
             document.selectAllText()
-            return true
-        default: return false
+        case .zoomIn: document.zoomIn()
+        case .zoomOut: document.zoomOut()
+        case .zoomToFit: document.zoomToFit()
+        case .zoomToActualSize: document.zoomToActualSize()
         }
+        return true
     }
 
     // MARK: Selesai dan tutup

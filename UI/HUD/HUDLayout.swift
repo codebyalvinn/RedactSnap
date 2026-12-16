@@ -48,6 +48,15 @@ enum HUDLayout {
         return CGSize(width: pixels.width * factor, height: pixels.height * factor)
     }
 
+    /// Jendela yang menempel di `anchor` (pojok kanan-bawah) dan tidak keluar dari `area`.
+    static func anchoredFrame(size: CGSize, anchor: CGPoint, area: CGRect?) -> CGRect {
+        var frame = CGRect(x: anchor.x - size.width, y: anchor.y, width: size.width, height: size.height)
+        guard let area else { return frame }
+        frame.origin.x = min(max(frame.minX, area.minX), area.maxX - size.width)
+        frame.origin.y = min(max(frame.minY, area.minY), area.maxY - size.height)
+        return frame
+    }
+
     static func contentWidth(previewWidth: CGFloat) -> CGFloat {
         max(previewWidth, minContentWidth)
     }
