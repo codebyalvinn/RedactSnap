@@ -23,6 +23,12 @@ enum EditorLimits {
     static func penWidth(shortSide: CGFloat) -> CGFloat { max(4, shortSide / 150) }
     static func markerWidth(shortSide: CGFloat) -> CGFloat { max(18, shortSide / 35) }
     static func privacyWidth(shortSide: CGFloat) -> CGFloat { max(28, shortSide / 24) }
+    /// Panah dan kotak garis (EDITOR-SPEC §3.4).
+    static func lineWidth(shortSide: CGFloat) -> CGFloat { max(3, shortSide / 220) }
+    static func textHeight(shortSide: CGFloat) -> CGFloat { max(14, shortSide / 40) }
+    static func stepDiameter(shortSide: CGFloat) -> CGFloat { max(22, shortSide / 30) }
+    static let maxTextLength = 200
+    static let minShapeSide: CGFloat = 4
     /// Pengali ukuran dari slider (0,5×–4×) terhadap ukuran default.
     static let sizeRange: ClosedRange<Double> = 0.5...4
     static let minRedactionSide: CGFloat = 6

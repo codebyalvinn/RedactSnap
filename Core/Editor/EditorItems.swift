@@ -6,11 +6,8 @@ extension EditorState {
     /// Item paling atas di bawah `point` (piksel sumber). Urutan tumpukan: anotasi di atas goresan
     /// privasi di atas kotak sensor; di dalam kelompok, yang terakhir ditambah paling atas.
     func hitItem(at point: CGPoint, tolerance: CGFloat) -> EditorItemID? {
-        for annotation in annotations.reversed() {
-            if case .pen(let points, let width) = annotation.kind,
-               StrokePath.distance(from: point, to: points) <= max(width / 2, tolerance) { return .annotation(annotation.id) }
-            if case .marker(let points, let width) = annotation.kind,
-               StrokePath.distance(from: point, to: points) <= max(width / 2, tolerance) { return .annotation(annotation.id) }
+        for annotation in annotations.reversed() where annotation.kind.hit(point, tolerance: tolerance, shortSide: shortSide) {
+            return .annotation(annotation.id)
         }
         for stroke in privacyStrokes.reversed()
         where StrokePath.distance(from: point, to: stroke.points) <= max(stroke.width / 2, tolerance) {
@@ -27,14 +24,11 @@ extension EditorState {
         case .redaction(let id): return redactions.first { $0.id == id }?.rect
         case .privacy(let id): return privacyStrokes.first { $0.id == id }?.bounds
         case .annotation(let id):
-            guard let annotation = annotations.first(where: { $0.id == id }) else { return nil }
-            switch annotation.kind {
-            case .pen(let points, let width), .marker(let points, let width):
-                return StrokePath.bounds(points).insetBy(dx: -width / 2, dy: -width / 2)
-            default: return nil
-            }
+            return annotations.first(where: { $0.id == id })?.kind.bounds(shortSide: shortSide)
         }
     }
+
+    var shortSide: CGFloat { min(imageSize.width, imageSize.height) }
 
     /// Menggeser item; hasilnya dijepit agar tetap di dalam gambar.
     func moving(_ item: EditorItemID, by delta: CGSize) -> EditorState {
@@ -54,11 +48,7 @@ extension EditorState {
             }
         case .annotation(let id):
             if let i = next.annotations.firstIndex(where: { $0.id == id }) {
-                switch next.annotations[i].kind {
-                case .pen(let points, let width): next.annotations[i].kind = .pen(points: StrokePath.translated(points, by: applied), width: width)
-                case .marker(let points, let width): next.annotations[i].kind = .marker(points: StrokePath.translated(points, by: applied), width: width)
-                default: break
-                }
+                next.annotations[i].kind = next.annotations[i].kind.translated(by: applied)
             }
         }
         return next
@@ -132,6 +122,24 @@ extension EditorState {
         guard itemCount < EditorLimits.maxItems else { return nil }
         let annotation = Annotation(id: UUID(), kind: kind, colorIndex: colorIndex)
         var next = self
+        next.annotations.append(annotation)
+        return (next, .annotation(annotation.id))
+    }
+
+    /// Panah, kotak, sorot, teks, dan nomor langkah. Nomor langkah memakai penghitung `nextStep` (tidak menomori ulang saat hapus).
+    func addingShape(_ kind: AnnotationKind, colorIndex: Int) -> (state: EditorState, item: EditorItemID)? {
+        guard itemCount < EditorLimits.maxItems else { return nil }
+        var kind = kind
+        var next = self
+        switch kind {
+        case .step(_, let center): kind = .step(nextStep, center: center); next.nextStep += 1
+        case .text(let string, let origin):
+            let trimmed = String(string.prefix(EditorLimits.maxTextLength)).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return nil }
+            kind = .text(trimmed, origin: origin)
+        default: break
+        }
+        let annotation = Annotation(id: UUID(), kind: kind, colorIndex: colorIndex)
         next.annotations.append(annotation)
         return (next, .annotation(annotation.id))
     }

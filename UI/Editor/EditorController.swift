@@ -68,6 +68,8 @@ final class EditorController: NSObject, NSWindowDelegate {
         return max(CGFloat(rep.pixelsWide) / rep.size.width, 1)
     }
 
+    func seedForPreview() { document?.seedAnnotationsForPreview() }
+
     private func show(_ document: EditorDocument) {
         self.document = document
         let front = NSWorkspace.shared.frontmostApplication
@@ -127,6 +129,16 @@ final class EditorController: NSObject, NSWindowDelegate {
             else if document.tool != .select { document.selectTool(.select) }
             else { requestClose() }
             return true
+        case 123, 124, 125, 126: // ← → ↓ ↑ menggeser item terpilih
+            guard document.selection != nil, document.tool == .select else { return false }
+            let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
+            switch event.keyCode {
+            case 123: document.nudgeSelection(dx: -step, dy: 0)
+            case 124: document.nudgeSelection(dx: step, dy: 0)
+            case 125: document.nudgeSelection(dx: 0, dy: step)
+            default: document.nudgeSelection(dx: 0, dy: -step)
+            }
+            return true
         case 36, 76: // ↩
             if document.isConfirmingDiscard { document.isConfirmingDiscard = false }
             else if document.tool == .crop { document.selectTool(.select) }
@@ -142,7 +154,11 @@ final class EditorController: NSObject, NSWindowDelegate {
             // `⇧B` ganti gaya sensor; `B` alat kotak sensor.
             if event.modifierFlags.contains(.shift) { document.cycleStyle() } else { document.selectTool(.box) }
             return true
-        case "r": document.selectTool(.box); return true
+        case "r": document.selectTool(.rectangle); return true
+        case "a": document.selectTool(.arrow); return true
+        case "h": document.selectTool(.highlight); return true
+        case "n": document.selectTool(.step); return true
+        case "w": document.selectTool(.note); return true
         case "x": document.selectTool(.privacy); return true
         case "i": document.selectTool(.picker); return true
         case "s": document.selectTool(.textBlur); return true

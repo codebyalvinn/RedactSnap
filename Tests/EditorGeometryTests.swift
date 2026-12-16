@@ -99,7 +99,7 @@ final class EditorGeometryTests: XCTestCase {
         // 400×300 pt di layar 1440×900: ditampilkan 1:1, tapi minimal 560×380.
         let small = EditorGeometry.windowSize(imagePixels: CGSize(width: 800, height: 600), scale: 2,
                                               visibleFrame: CGSize(width: 1440, height: 900))
-        XCTAssertEqual(small.width, 720); XCTAssertEqual(small.height, 600 / 2 + 48 + EditorGeometry.chromeHeight, accuracy: 0.001)
+        XCTAssertEqual(small.width, EditorGeometry.minWindow.width); XCTAssertEqual(small.height, 600 / 2 + 48 + EditorGeometry.chromeHeight, accuracy: 0.001)
         // Layar penuh: dibatasi 1200×800.
         let large = EditorGeometry.windowSize(imagePixels: CGSize(width: 5120, height: 2880), scale: 2,
                                               visibleFrame: CGSize(width: 2560, height: 1440))

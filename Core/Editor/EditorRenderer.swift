@@ -66,7 +66,8 @@ enum EditorRenderer {
             else { return nil }
             context.draw(output, in: CGRect(origin: .zero, size: size))
             AnnotationPainter.draw(state.annotations, in: context, scale: rectScale, offset: origin,
-                                   visibleHeight: size.height / rectScale)
+                                   visibleHeight: size.height / rectScale,
+                                   shortSide: min(state.imageSize.width, state.imageSize.height))
             return context.makeImage()
         }
     }

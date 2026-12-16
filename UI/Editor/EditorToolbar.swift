@@ -19,6 +19,11 @@ struct EditorToolbar: View {
             divider
             toolButton(.pen, symbol: "pencil.tip", name: "Pen", key: "P", short: "Pen")
             toolButton(.marker, symbol: markerSymbol, name: "Marker", key: "M", short: "Marker")
+            toolButton(.arrow, symbol: "arrow.up.right", name: "Arrow (⇧ for 45°)", key: "A", short: "Arrow")
+            toolButton(.rectangle, symbol: "rectangle", name: "Rectangle (⇧ for square)", key: "R", short: "Rectangle")
+            toolButton(.highlight, symbol: "square.fill", name: "Highlight", key: "H", short: "Highlight")
+            toolButton(.note, symbol: "textformat", name: "Text label", key: "W", short: "Text label")
+            toolButton(.step, symbol: "1.circle.fill", name: "Step number", key: "N", short: "Step number")
             divider
             toolButton(.text, symbol: "text.viewfinder", name: "Copy text", key: "T", short: "Copy text", hintKey: "T  ·  ⇧⌘C all")
             toolButton(.picker, symbol: "eyedropper", name: "Color picker (copy HEX or RGB)", key: "I", short: "Color picker")

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Kanvas berbasis layer: gambar, kotak OCR, dan bingkai crop. Tanpa `draw(_:)` layar penuh
 /// (pelajaran overlay seleksi: `draw` menahan ±151 MB).
-final class EditorCanvasView: NSView {
+final class EditorCanvasView: NSView, NSTextFieldDelegate {
     weak var document: EditorDocument?
 
     private let shadowLayer = CALayer()
@@ -23,6 +23,12 @@ final class EditorCanvasView: NSView {
     private var draftRect: CGRect?
     private var draftPoints: [CGPoint] = []
     private var textAnchor: Int?
+    /// Anotasi bentuk (panah, kotak, sorot, teks, nomor): dibangun ulang tiap refresh.
+    private let shapesLayer = CALayer()
+    private var draftNote: AnnotationKind?
+    private var noteStart: CGPoint?
+    private var noteField: NSTextField?
+    private var noteFieldOrigin = CGPoint.zero
     private let loupeLayer = CALayer()
     private let loupeCross = CAShapeLayer()
     private let loupeLabel = CATextLayer()
@@ -35,6 +41,7 @@ final class EditorCanvasView: NSView {
         case moveItem(last: CGPoint)
         case resizeItem(UUID, CropHandle)
         case newBox(start: CGPoint)
+        case newNote(start: CGPoint)
         case stroke
         case text
     }
@@ -80,7 +87,7 @@ final class EditorCanvasView: NSView {
         wordsLayer.strokeColor = NSColor(red: 0x3C / 255, green: 0x85 / 255, blue: 0xE2 / 255, alpha: 0.35).cgColor
         wordsLayer.lineWidth = 0.5
         pickedLayer.fillColor = NSColor(red: 0x3C / 255, green: 0x85 / 255, blue: 0xE2 / 255, alpha: 0.38).cgColor
-        [wordsLayer, pickedLayer, selectionLayer, draftLayer].forEach { itemsLayer.addSublayer($0) }
+        [shapesLayer, wordsLayer, pickedLayer, selectionLayer, draftLayer].forEach { itemsLayer.addSublayer($0) }
         [shadowLayer, imageLayer, itemsLayer, dimLayer, cropBorder, sizeLabel].forEach { layer?.addSublayer($0) }
         loupeLayer.bounds = CGRect(x: 0, y: 0, width: 117, height: 117)   // 9 piksel × 13
         loupeLayer.magnificationFilter = .nearest
@@ -222,6 +229,9 @@ final class EditorCanvasView: NSView {
             }
         }
 
+        buildShapes(document, f: f, display: display, visible: visible)
+        if noteField != nil, document.tool != .note { commitNoteField() }
+
         // Pilihan.
         if let item = document.selection, document.tool == .select, let box = document.state.bounds(of: item) {
             let rect = EditorGeometry.canvasRect(fromImage: box, display: display, visible: visible)
@@ -289,6 +299,91 @@ final class EditorCanvasView: NSView {
         }
     }
 
+    private func shape(path: CGPath, stroke: CGColor? = nil, fill: CGColor? = nil, width: CGFloat = 0, round: Bool = true) -> CAShapeLayer {
+        let layer = CAShapeLayer()
+        layer.path = path
+        layer.strokeColor = stroke
+        layer.fillColor = fill
+        layer.lineWidth = width
+        if round { layer.lineCap = .round; layer.lineJoin = .round }
+        return layer
+    }
+
+    private func buildShapes(_ document: EditorDocument, f: CGFloat, display: CGRect, visible: CGRect) {
+        shapesLayer.sublayers?.forEach { $0.removeFromSuperlayer() }
+        shapesLayer.frame = CGRect(origin: .zero, size: display.size)
+        let side = document.state.shortSide
+        var items = document.state.annotations
+        if let draft = draftNote {
+            items.append(Annotation(id: UUID(), kind: draft, colorIndex: document.color(for: document.tool)))
+        }
+        let scale = window?.backingScaleFactor ?? 2
+        func pt(_ p: CGPoint) -> CGPoint { local(p, display: display, visible: visible) }
+        func rect(_ r: CGRect) -> CGRect {
+            EditorGeometry.canvasRect(fromImage: r, display: display, visible: visible).offsetBy(dx: -display.minX, dy: -display.minY)
+        }
+        for item in items {
+            let color = AnnotationPalette.color(item.colorIndex)
+            switch item.kind {
+            case .arrow(let from, let to):
+                let width = EditorLimits.lineWidth(shortSide: side)
+                let head = AnnotationMetrics.arrowHead(from: from, to: to, width: width)
+                let line = CGMutablePath()
+                line.move(to: pt(from)); line.addLine(to: pt(head.base))
+                shapesLayer.addSublayer(shape(path: line, stroke: color, width: width * f))
+                let tri = CGMutablePath()
+                tri.move(to: pt(head.tip)); tri.addLine(to: pt(head.left)); tri.addLine(to: pt(head.right)); tri.closeSubpath()
+                shapesLayer.addSublayer(shape(path: tri, stroke: color, fill: color, width: width * f * 0.5))
+            case .rectangle(let r):
+                let width = EditorLimits.lineWidth(shortSide: side)
+                let c = rect(r)
+                let radius = min(4 * f, c.width / 2, c.height / 2)
+                shapesLayer.addSublayer(shape(path: CGPath(roundedRect: c, cornerWidth: radius, cornerHeight: radius, transform: nil),
+                                              stroke: color, width: width * f))
+            case .highlight(let r):
+                let layer = shape(path: CGPath(rect: rect(r), transform: nil),
+                                  fill: AnnotationPalette.color(item.colorIndex, alpha: EditorLimits.markerAlpha))
+                layer.compositingFilter = "multiplyBlendMode"
+                shapesLayer.addSublayer(layer)
+            case .text(let string, let origin):
+                let height = EditorLimits.textHeight(shortSide: side)
+                let font = AnnotationMetrics.textFont(height: height)
+                let box = rect(AnnotationMetrics.textRect(string, origin: origin, shortSide: side))
+                let back = CALayer()
+                back.frame = box
+                back.backgroundColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.85)
+                back.cornerRadius = box.height / 2
+                let pad = AnnotationMetrics.textPadding(height: height)
+                let text = CATextLayer()
+                text.string = string
+                text.font = font
+                text.fontSize = height * f
+                text.foregroundColor = color
+                text.contentsScale = scale
+                text.frame = CGRect(x: pad.width * f, y: pad.height * f, width: box.width, height: AnnotationMetrics.lineHeight(of: font) * f)
+                back.addSublayer(text)
+                shapesLayer.addSublayer(back)
+            case .step(let number, let center):
+                let box = rect(AnnotationMetrics.stepRect(center: center, shortSide: side))
+                let disc = shape(path: CGPath(ellipseIn: box, transform: nil), fill: color)
+                shapesLayer.addSublayer(disc)
+                let font = AnnotationMetrics.stepFont(diameter: box.width / max(f, 0.0001))
+                let text = CATextLayer()
+                text.string = String(number)
+                text.font = font
+                text.fontSize = CTFontGetSize(font) * f
+                text.alignmentMode = .center
+                text.foregroundColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+                text.contentsScale = scale
+                let lineHeight = AnnotationMetrics.lineHeight(of: font) * f
+                text.frame = CGRect(x: box.minX, y: box.midY - lineHeight / 2, width: box.width, height: lineHeight)
+                shapesLayer.addSublayer(text)
+            case .pen, .marker:
+                break
+            }
+        }
+    }
+
     private func style(_ layer: CAShapeLayer, points: [CGPoint], width: CGFloat, colorIndex: Int, marker: Bool,
                        f: CGFloat, display: CGRect, visible: CGRect) {
         layer.path = StrokePath.path(points.map { local($0, display: display, visible: visible) })
@@ -327,7 +422,7 @@ final class EditorCanvasView: NSView {
 
     override func resetCursorRects() {
         guard let document else { return }
-        let cursor: NSCursor = document.tool.isTextTool ? .iBeam : (document.tool == .crop || document.tool == .picker || document.tool.drawsOnCanvas ? .crosshair : .arrow)
+        let cursor: NSCursor = document.tool.isTextTool ? .iBeam : (document.tool == .crop || document.tool == .picker || document.tool.drawsOnCanvas && document.tool != .note ? .crosshair : .arrow)
         addCursorRect(bounds, cursor: cursor)
         guard document.tool == .select, document.mode == .live else { return }
         for region in document.state.autoRegions {
@@ -460,6 +555,13 @@ final class EditorCanvasView: NSView {
             }
         case .box:
             drag = .newBox(start: imagePoint(event))
+        case .arrow, .rectangle, .highlight:
+            drag = .newNote(start: clamped(imagePoint(event)))
+        case .step:
+            document.addShape(.step(0, center: clamped(imagePoint(event))))
+        case .note:
+            if noteField != nil { commitNoteField(); return }
+            beginNoteField(at: imagePoint(event), canvas: convert(event.locationInWindow, from: nil))
         case .privacy, .pen, .marker:
             drag = .stroke
             draftPoints = [clamped(imagePoint(event))]
@@ -488,6 +590,63 @@ final class EditorCanvasView: NSView {
         }
     }
 
+    private static func isBigEnough(_ kind: AnnotationKind) -> Bool {
+        let minSide = EditorLimits.minShapeSide
+        switch kind {
+        case .arrow(let a, let b): return hypot(a.x - b.x, a.y - b.y) >= minSide
+        case .rectangle(let r), .highlight(let r): return r.width >= minSide && r.height >= minSide
+        default: return true
+        }
+    }
+
+    // MARK: Teks anotasi
+
+    func controlTextDidEndEditing(_ obj: Notification) { commitNoteField() }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        if selector == #selector(NSResponder.insertNewline(_:)) || selector == #selector(NSResponder.cancelOperation(_:)) {
+            commitNoteField()
+            return true
+        }
+        return false
+    }
+
+    private func beginNoteField(at imagePoint: CGPoint, canvas: CGPoint) {
+        guard let document else { return }
+        let side = document.state.shortSide
+        let height = EditorLimits.textHeight(shortSide: side)
+        let f = EditorGeometry.factor(visible: visible, display: display)
+        let field = NSTextField(frame: .zero)
+        field.font = NSFont.systemFont(ofSize: max(height * f, 12), weight: .semibold)
+        field.textColor = NSColor(cgColor: AnnotationPalette.color(document.color(for: .note))) ?? .black
+        field.backgroundColor = NSColor.white.withAlphaComponent(0.9)
+        field.drawsBackground = true
+        field.isBordered = false
+        field.focusRingType = .none
+        field.placeholderString = "Type…"
+        field.cell?.usesSingleLineMode = true
+        field.cell?.isScrollable = true
+        field.delegate = self
+        field.sizeToFit()
+        let width = max(180, min(360, bounds.maxX - canvas.x - 8))
+        field.frame = CGRect(x: canvas.x, y: canvas.y, width: width, height: max(field.frame.height, 22))
+        noteFieldOrigin = clamped(imagePoint)
+        addSubview(field)
+        noteField = field
+        window?.makeFirstResponder(field)
+    }
+
+    fileprivate func commitNoteField() {
+        guard let field = noteField, let document else { return }
+        noteField = nil
+        let string = field.stringValue
+        field.delegate = nil
+        field.removeFromSuperview()
+        window?.makeFirstResponder(self)
+        guard !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        document.addShape(.text(string, origin: noteFieldOrigin))
+    }
+
     private func clamped(_ point: CGPoint) -> CGPoint {
         let size = document?.imageSize ?? .zero
         return CGPoint(x: min(max(point.x, 0), size.width), y: min(max(point.y, 0), size.height))
@@ -506,6 +665,22 @@ final class EditorCanvasView: NSView {
         case .resizeItem(let id, let handle):
             document.updateDrag(document.state.resizingRedaction(id, handle: handle, to: clamped(point),
                                                                  lockAspect: event.modifierFlags.contains(.shift)))
+            return
+        case .newNote(let start):
+            var end = clamped(point)
+            let shift = event.modifierFlags.contains(.shift)
+            switch document.tool {
+            case .arrow:
+                if shift { end = clamped(AnnotationMetrics.snapped45(from: start, to: end)) }
+                draftNote = .arrow(from: start, to: end)
+            case .rectangle, .highlight:
+                let r = shift ? AnnotationMetrics.squareRect(from: start, to: end)
+                              : CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(start.x - end.x), height: abs(start.y - end.y))
+                let clip = r.intersection(CGRect(origin: .zero, size: document.imageSize))
+                draftNote = document.tool == .rectangle ? .rectangle(clip) : .highlight(clip)
+            default: break
+            }
+            refresh()
             return
         case .newBox(let start):
             let end = clamped(point)
@@ -552,6 +727,8 @@ final class EditorCanvasView: NSView {
             document.endDrag()
         case .newBox:
             if let rect = draftRect { document.addRedaction(rect) }
+        case .newNote:
+            if let kind = draftNote, Self.isBigEnough(kind) { document.addShape(kind) }
         case .text where document.tool == .textBlur:
             document.blurSelectedWords()
         case .stroke:
@@ -569,6 +746,7 @@ final class EditorCanvasView: NSView {
         }
         drag = nil
         draftRect = nil
+        draftNote = nil
         draftPoints = []
         textAnchor = nil
         refresh()

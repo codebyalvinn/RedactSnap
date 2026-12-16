@@ -9,7 +9,7 @@ struct EditorOptionsBar: View {
     }
 
     private var showsColors: Bool {
-        if document.tool == .pen || document.tool == .marker { return true }
+        if document.tool.usesPalette { return true }
         if case .annotation = document.selection { return true }
         return false
     }
@@ -62,7 +62,7 @@ struct EditorOptionsBar: View {
                 .foregroundColor(.secondary)
         } else if showsColors {
             colors
-            Text(document.tool == .marker ? "Marker is see-through" : "Drag to draw").foregroundColor(.secondary)
+            Text(paletteHint).foregroundColor(.secondary)
         } else if document.tool == .privacy {
             Text("Paint over anything to blur it").foregroundColor(.secondary)
         } else if document.tool == .crop {
@@ -128,7 +128,19 @@ struct EditorOptionsBar: View {
         }
     }
 
-    private var active: Int { document.tool == .marker ? document.markerColor : document.penColor }
+    private var paletteHint: String {
+        switch document.tool {
+        case .marker: return "Marker is see-through"
+        case .arrow: return "Drag to draw · ⇧ locks 45°"
+        case .rectangle: return "Drag to draw · ⇧ makes a square"
+        case .highlight: return "Drag over text to highlight it"
+        case .note: return "Click, type, Return to finish"
+        case .step: return "Click to place the next number"
+        default: return "Drag to draw"
+        }
+    }
+
+    private var active: Int { document.color(for: document.tool.usesPalette ? document.tool : .pen) }
 
     private var colors: some View {
         HStack(spacing: 7) {

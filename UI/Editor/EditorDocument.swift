@@ -307,6 +307,60 @@ final class EditorDocument: ObservableObject {
         commit(result.state)
     }
 
+    /// Warna alat: marker dan sorot memakai warna sorot (kuning); alat lain warna tinta (merah).
+    func color(for tool: EditorTool) -> Int { (tool == .marker || tool == .highlight) ? markerColor : penColor }
+
+    /// Panah, kotak, sorot, teks, nomor langkah; satu langkah undo.
+    @discardableResult
+    func addShape(_ kind: AnnotationKind) -> Bool {
+        guard let result = state.addingShape(kind, colorIndex: color(for: tool)) else {
+            if state.isAtItemLimit { reject() }
+            return false
+        }
+        commit(result.state)
+        return true
+    }
+
+    /// Pratinjau uji: satu contoh tiap jenis anotasi (hanya dipanggil dari `UIPreview`).
+    func seedAnnotationsForPreview() {
+        let w = state.imageSize.width, h = state.imageSize.height
+        let kinds: [(AnnotationKind, Int)] = [
+            (.highlight(CGRect(x: w * 0.06, y: h * 0.10, width: w * 0.4, height: h * 0.07)), 3),
+            (.rectangle(CGRect(x: w * 0.05, y: h * 0.38, width: w * 0.45, height: h * 0.2)), 1),
+            (.arrow(from: CGPoint(x: w * 0.8, y: h * 0.2), to: CGPoint(x: w * 0.55, y: h * 0.45)), 2),
+            (.text("Check this value", origin: CGPoint(x: w * 0.5, y: h * 0.7)), 1),
+            (.step(0, center: CGPoint(x: w * 0.1, y: h * 0.8)), 1),
+            (.step(0, center: CGPoint(x: w * 0.2, y: h * 0.8)), 4)
+        ]
+        for (kind, color) in kinds { if let r = state.addingShape(kind, colorIndex: color) { commit(r.state) } }
+    }
+
+    private var lastNudge: Date?
+
+    /// Panah keyboard: geser item terpilih 1 px (⇧ 10 px). Rangkaian tekan dalam 0,5 dtk = satu langkah undo.
+    func nudgeSelection(dx: CGFloat, dy: CGFloat) {
+        guard let item = selection else { return }
+        let next = state.moving(item, by: CGSize(width: dx, height: dy))
+        guard next != state else { return }
+        if let last = lastNudge, Date().timeIntervalSince(last) < 0.5, dragBase != nil {
+            state = next
+            renderPreview()
+        } else {
+            if dragBase != nil { endDrag() }
+            beginDrag()
+            state = next
+            renderPreview()
+        }
+        lastNudge = Date()
+        nudgeTask?.cancel()
+        nudgeTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            self?.endDrag()
+        }
+    }
+    private var nudgeTask: Task<Void, Never>?
+
     func deleteSelection() {
         guard let item = selection else { return }
         selection = nil
@@ -316,7 +370,7 @@ final class EditorDocument: ObservableObject {
     /// Warna: mengubah warna alat aktif dan, bila ada anotasi terpilih, warnanya.
     func setColor(_ index: Int) {
         guard (1...AnnotationPalette.count).contains(index) else { return }
-        if tool == .marker { markerColor = index } else { penColor = index }
+        if tool == .marker || tool == .highlight { markerColor = index } else { penColor = index }
         if let item = selection, case .annotation = item { commit(state.recoloring(item, to: index)) }
     }
 

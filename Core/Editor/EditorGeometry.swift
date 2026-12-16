@@ -5,7 +5,7 @@ import CoreGraphics
 enum EditorGeometry {
     static let chromeHeight: CGFloat = 44 + 34 + 24
     static let canvasPadding: CGFloat = 24
-    static let minWindow = CGSize(width: 720, height: 380)
+    static let minWindow = CGSize(width: 940, height: 380)
     static let maxWindow = CGSize(width: 1200, height: 800)
 
     // MARK: Ukuran jendela

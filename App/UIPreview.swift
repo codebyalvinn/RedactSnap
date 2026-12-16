@@ -79,6 +79,7 @@ enum UIPreview {
                 DetectedRegion(rect: CGRect(x: 24, y: 136, width: 120, height: 12), category: nil, isRedacted: false)
             ]
             controller.open(live: EditorHandoff(original: image, regions: regions, scale: 2, historyEntryID: nil))
+            if ProcessInfo.processInfo.environment["RS_PREVIEW_ANNOTATE"] != nil { controller.seedForPreview() }
         } else if let png = samplePNG(seed: 1), let id = history.add(png: png, redactedCount: 2, sourceApp: "Notes") {
             controller.open(committed: id)
         }
