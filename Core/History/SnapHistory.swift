@@ -19,6 +19,9 @@ final class SnapHistory: ObservableObject {
         didSet {
             guard retention != oldValue else { return }
             defaults.set(retention.rawValue, forKey: SnapRetention.defaultsKey)
+            // Jam kedaluwarsa dimulai ulang dari saat batas diubah (gambar lama tidak langsung hilang).
+            retentionChangedAt = now()
+            defaults.set(retentionChangedAt?.timeIntervalSince1970, forKey: SnapRetention.changedAtKey)
             if retention == .off {
                 store.deleteAll()
                 all = []
@@ -40,12 +43,17 @@ final class SnapHistory: ObservableObject {
     private var undoStack: [Action] = []
     private var redoStack: [Action] = []
     private var timer: Timer?
+    /// Kapan batas auto-delete terakhir diubah; `nil` = tidak pernah (umur dihitung dari saat gambar diambil).
+    private var retentionChangedAt: Date?
 
     init(store: SnapStoring, defaults: UserDefaults = AppDefaults.store, now: @escaping () -> Date = Date.init) {
         self.store = store
         self.defaults = defaults
         self.now = now
         retention = defaults.string(forKey: SnapRetention.defaultsKey).flatMap(SnapRetention.init) ?? .default
+        if let epoch = defaults.object(forKey: SnapRetention.changedAtKey) as? TimeInterval {
+            retentionChangedAt = Date(timeIntervalSince1970: epoch)
+        }
     }
 
     /// Dipanggil saat launch: muat yang tersisa, buang yang kedaluwarsa, dan jalankan pembersih berkala.
@@ -163,7 +171,8 @@ final class SnapHistory: ObservableObject {
     func purgeExpired() {
         if let lifetime = retention.lifetime {
             let cutoff = now().addingTimeInterval(-lifetime)
-            all.filter { $0.createdAt <= cutoff }.forEach { hardDelete($0.id) }
+            // Umur untuk kedaluwarsa = sejak gambar diambil, atau sejak batas diubah bila itu lebih baru.
+            all.filter { max($0.createdAt, retentionChangedAt ?? .distantPast) <= cutoff }.forEach { hardDelete($0.id) }
         }
         refresh()
     }

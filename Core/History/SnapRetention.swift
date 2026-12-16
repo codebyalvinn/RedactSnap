@@ -6,6 +6,7 @@ enum SnapRetention: String, CaseIterable, Identifiable, Sendable {
 
     static let `default`: SnapRetention = .oneHour
     static let defaultsKey = "snapRetention"
+    static let changedAtKey = "snapRetentionChangedAt"
 
     var id: String { rawValue }
 

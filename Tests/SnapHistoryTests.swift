@@ -41,13 +41,32 @@ final class SnapHistoryTests: XCTestCase {
         XCTAssertTrue(store.list().isEmpty, "file harus ikut terhapus")
     }
 
-    func testShorterRetentionPurgesImmediatelyAndPersists() {
+    /// Mengubah batas jadi lebih pendek tidak menghapus gambar lama: jam mulai dari saat batas diubah.
+    func testShorterRetentionRestartsTheClockFromTheChange() {
         let history = makeHistory()
         history.add(png: Data([1]), redactedCount: 1)
-        clock.addTimeInterval(400)
+        clock.addTimeInterval(400)                    // gambar sudah 400 dtk (> 5 menit)
         history.retention = .fiveMinutes
+        XCTAssertEqual(history.entries.count, 1, "tidak langsung hilang")
+        XCTAssertEqual(makeHistory().retention, .fiveMinutes, "pilihan tersimpan")
+        clock.addTimeInterval(299)
+        history.purgeExpired()
+        XCTAssertEqual(history.entries.count, 1)
+        clock.addTimeInterval(2)                      // 5 menit sejak diubah
+        history.purgeExpired()
         XCTAssertTrue(history.entries.isEmpty)
-        XCTAssertEqual(makeHistory().retention, .fiveMinutes)
+    }
+
+    func testRetentionChangeTimeSurvivesRelaunchAndDoesNotDelayNewSnaps() {
+        let history = makeHistory()
+        history.retention = .fiveMinutes
+        clock.addTimeInterval(100)
+        let id = history.add(png: Data([1]), redactedCount: 0)      // diambil 100 dtk setelah perubahan
+        let relaunched = makeHistory()
+        relaunched.start()
+        clock.addTimeInterval(301)                                   // 301 dtk sejak diambil
+        relaunched.purgeExpired()
+        XCTAssertFalse(relaunched.entries.contains { $0.id == id }, "gambar baru tetap dihitung dari saat diambil")
     }
 
     func testOffStoresNothingAndClearsExisting() {
