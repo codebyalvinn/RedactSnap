@@ -41,6 +41,9 @@ final class EditorDocument: ObservableObject {
     @Published var penColor = AnnotationPalette.defaultPen
     @Published var markerColor = AnnotationPalette.defaultMarker
     @Published var selection: EditorItemID?
+    /// Petunjuk pintasan untuk tombol toolbar yang sedang di-hover (tampil di bawah tombol Done).
+    struct ShortcutHint: Equatable { let name: String; let key: String }
+    @Published var hoveredHint: ShortcutHint?
     /// Pengali ukuran per alat (slider), terhadap ukuran default yang mengikuti ukuran gambar.
     @Published var penSize = 1.0
     @Published var markerSize = 1.0

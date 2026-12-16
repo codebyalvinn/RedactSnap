@@ -32,10 +32,31 @@ struct EditorOptionsBar: View {
                     .help("Delete selected (⌫)")
                     .accessibilityLabel("Delete selected item")
             }
+            shortcutHint
         }
         .font(.system(size: 12))
         .padding(.horizontal, 12)
         .frame(height: 34)
+    }
+
+    /// Di bawah tombol Done: nama alat dan tombol pintasannya selama kursor di atas tombol toolbar.
+    @ViewBuilder private var shortcutHint: some View {
+        if let hint = document.hoveredHint {
+            HStack(spacing: 6) {
+                Text(hint.name).foregroundColor(.secondary)
+                Text(hint.key)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.12)))
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.primary.opacity(0.2), lineWidth: 0.5))
+            }
+            .fixedSize()
+            .layoutPriority(1)
+            .transition(.opacity)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Shortcut: \(hint.name), \(hint.key)")
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -57,7 +78,7 @@ struct EditorOptionsBar: View {
             .labelsHidden()
             .frame(width: 220)
             .accessibilityLabel("Redaction style")
-            Text(document.tool == .textBlur ? textBlurHint : "Drag to cover an area · ⇧B changes style")
+            Text(document.tool == .textBlur ? textBlurHint : "Drag to cover an area")
                 .foregroundColor(.secondary)
         } else if showsColors {
             colors
