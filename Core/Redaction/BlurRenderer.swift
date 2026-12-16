@@ -18,21 +18,32 @@ enum BlurRenderer {
         let extent = base.extent
         // Clamp dulu agar tepi tidak memudar transparan, baru dipotong per kotak.
         let clamped = base.clampedToExtent()
+        let colorSpace = image.colorSpace ?? CGColorSpaceCreateDeviceRGB()
+        guard let canvas = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                     space: colorSpace,
+                                     bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        else { return nil }
+        canvas.draw(image, in: extent)
 
-        var output = base
+        // Satu render kecil per kotak. Merangkai semua kotak jadi satu graf Core Image menahan ±16 MB
+        // setelah halaman dengan ratusan temuan (docs/PERF-H6.md).
+        let context = CIContext(options: [.cacheIntermediates: false])
+        defer { context.clearCaches() }
         for rect in rects {
             // Core Image memakai origin kiri-bawah.
             let flipped = CGRect(x: rect.minX, y: extent.height - rect.maxY, width: rect.width, height: rect.height)
             let target = flipped.insetBy(dx: -padding, dy: -padding).integral.intersection(extent)
             guard !target.isEmpty else { continue }
-            let blurred = clamped.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: radius(for: rect)])
-            output = blurred.cropped(to: target).composited(over: output)
+            let rendered: Bool = autoreleasepool {
+                let blurred = clamped.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: radius(for: rect)])
+                guard let patch = context.createCGImage(blurred, from: target, format: .BGRA8, colorSpace: colorSpace) else { return false }
+                canvas.draw(patch, in: target)
+                return true
+            }
+            // Satu kotak gagal = seluruh render gagal; tidak pernah mengeluarkan gambar yang setengah tersensor.
+            guard rendered else { return nil }
         }
-
-        let context = CIContext(options: [.cacheIntermediates: false])
-        defer { context.clearCaches() }
-        let colorSpace = image.colorSpace ?? CGColorSpaceCreateDeviceRGB()
-        return context.createCGImage(output, from: extent, format: .BGRA8, colorSpace: colorSpace)
+        return canvas.makeImage()
     }
 
     /// Blur hanya di area putih pada `mask` (abu-abu seukuran gambar). Dipakai pena privasi.

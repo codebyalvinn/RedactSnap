@@ -61,6 +61,9 @@ targets:
         # capture fullscreen), sehingga RAM idle melewati anggaran 50 MB. Matikan cache itu.
         LSEnvironment:
           MallocLargeCache: "0"
+          # Zona malloc hemat ruang: RAM idle setelah halaman padat teks 67 → 50 MB tanpa beda latensi
+          # (docs/PERF-H6.md). Diabaikan oleh macOS yang tidak mengenalnya.
+          MallocSpaceEfficient: "1"
         NSScreenCaptureUsageDescription: "RedactSnap needs Screen Recording access to capture the screen area you select. All text recognition and redaction happens locally on your Mac, with no internet connection and no uploads."
     # Sengaja TANPA blok `entitlements:` → tidak ada com.apple.security.app-sandbox
     # dan tidak ada com.apple.security.network.client (app non-sandbox tetap bisa memanggil aktivasi lisensi).
