@@ -239,7 +239,7 @@ final class EditorCanvasView: NSView {
         }
 
         // Salin teks.
-        let showWords = document.tool == .text && !document.words.isEmpty
+        let showWords = document.tool.isTextTool && !document.words.isEmpty
         wordsLayer.isHidden = !showWords
         pickedLayer.isHidden = !showWords || document.textRange == nil
         if showWords {
@@ -298,7 +298,7 @@ final class EditorCanvasView: NSView {
 
     override func resetCursorRects() {
         guard let document else { return }
-        let cursor: NSCursor = document.tool == .text ? .iBeam : (document.tool == .crop || document.tool.drawsOnCanvas ? .crosshair : .arrow)
+        let cursor: NSCursor = document.tool.isTextTool ? .iBeam : (document.tool == .crop || document.tool.drawsOnCanvas ? .crosshair : .arrow)
         addCursorRect(bounds, cursor: cursor)
         guard document.tool == .select, document.mode == .live else { return }
         for region in document.state.autoRegions {
@@ -377,7 +377,7 @@ final class EditorCanvasView: NSView {
         case .privacy, .pen, .marker:
             drag = .stroke
             draftPoints = [clamped(imagePoint(event))]
-        case .text:
+        case .text, .textBlur:
             drag = .text
             let point = imagePoint(event)
             let local = CGPoint(x: point.x - document.state.cropRect.minX, y: point.y - document.state.cropRect.minY)
@@ -463,6 +463,8 @@ final class EditorCanvasView: NSView {
             document.endDrag()
         case .newBox:
             if let rect = draftRect { document.addRedaction(rect) }
+        case .text where document.tool == .textBlur:
+            document.blurSelectedWords()
         case .stroke:
             let points = StrokePath.thinned(draftPoints, minimumDistance: 1)
             if !points.isEmpty {

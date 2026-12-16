@@ -138,8 +138,13 @@ final class EditorController: NSObject, NSWindowDelegate {
         switch event.charactersIgnoringModifiers?.lowercased() {
         case "v": document.selectTool(.select); return true
         case "c": document.selectTool(.crop); return true
+        case "b":
+            // `⇧B` ganti gaya sensor; `B` alat kotak sensor.
+            if event.modifierFlags.contains(.shift) { document.cycleStyle() } else { document.selectTool(.box) }
+            return true
         case "r": document.selectTool(.box); return true
-        case "b": document.selectTool(.privacy); return true
+        case "x": document.selectTool(.privacy); return true
+        case "s": document.selectTool(.textBlur); return true
         case "p": document.selectTool(.pen); return true
         case "m": document.selectTool(.marker); return true
         case "t": document.selectTool(.text); return true

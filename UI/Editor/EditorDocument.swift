@@ -20,7 +20,14 @@ final class EditorDocument: ObservableObject {
     @Published private(set) var hasChanges = false
     @Published private(set) var previewImage: CGImage?
     @Published var tool: EditorTool = .select
-    @Published var redactStyle: RedactionStyle = .blur
+    /// Gaya sensor terakhir; diingat setelah restart.
+    @Published var redactStyle: RedactionStyle = EditorDocument.savedStyle {
+        didSet { if redactStyle != oldValue { AppDefaults.store.set(redactStyle.rawValue, forKey: Self.styleKey) } }
+    }
+    static let styleKey = "editorRedactStyle"
+    static var savedStyle: RedactionStyle {
+        AppDefaults.store.string(forKey: styleKey).flatMap(RedactionStyle.init(rawValue:)) ?? .blur
+    }
     @Published var penColor = AnnotationPalette.defaultPen
     @Published var markerColor = AnnotationPalette.defaultMarker
     @Published var selection: EditorItemID?
@@ -120,12 +127,15 @@ final class EditorDocument: ObservableObject {
 
     func selectTool(_ new: EditorTool) {
         guard new != tool else { return }
+        let old = tool
         if tool == .crop { applyCrop() }
         tool = new
         if new != .select { selection = nil }
         textRange = nil
         cropDraft = new == .crop ? state.cropRect : nil
-        if new == .text { loadWords() }
+        // Salin Teks dan Sensor Teks membaca kata dengan aturan berbeda: ganti alat = baca ulang.
+        if old.isTextTool != new.isTextTool || (old.isTextTool && old != new) { wordsRevision = -1 }
+        if new.isTextTool { loadWords() }
     }
 
     // MARK: Item buatan pengguna
@@ -253,7 +263,8 @@ final class EditorDocument: ObservableObject {
         textRange = nil
         wordsTask?.cancel()
         let snapshot = state
-        let mode = mode
+        // Sensor Teks perlu semua kata yang terbaca; filter pola sensitif hanya untuk menyalin.
+        let mode: EditorSourceMode = tool == .textBlur ? .live : mode
         let currentRevision = revision
         wordsTask = Task {
             let result: [OCRWord]? = await Task.detached(priority: .userInitiated) {
@@ -293,6 +304,27 @@ final class EditorDocument: ObservableObject {
         pasteboard.setString(TextExtraction.text(from: chosen), forType: .string)
         show(message: "Copied \(chosen.count) word\(chosen.count == 1 ? "" : "s")")
         return chosen.count
+    }
+
+    /// Sensor Teks: menyensor kata terpilih (satu kotak per baris) dengan gaya aktif, satu langkah undo.
+    func blurSelectedWords() {
+        guard let range = textRange, range.upperBound < words.count else { return }
+        let rects = TextExtraction.lineRects(words: words, range: range, origin: state.cropRect.origin)
+        let count = range.count
+        guard let next = state.addingRedactions(rects, style: redactStyle) else {
+            if state.isAtItemLimit || state.itemCount + rects.count > EditorLimits.maxItems { reject() }
+            return
+        }
+        textRange = nil
+        commit(next)
+        show(message: "Redacted \(count) word\(count == 1 ? "" : "s")")
+    }
+
+    /// `⇧B`: gaya sensor berikutnya (Blur → Pixelate → Solid Bar).
+    func cycleStyle() {
+        let all = RedactionStyle.allCases
+        let next = all[((all.firstIndex(of: redactStyle) ?? 0) + 1) % all.count]
+        setStyle(next)
     }
 
     func selectAllText() { if !words.isEmpty { textRange = 0...(words.count - 1) } }
@@ -346,7 +378,7 @@ final class EditorDocument: ObservableObject {
         canRedo = history.canRedo
         hasChanges = history.hasChanges
         renderPreview()
-        if tool == .text { loadWords() } else { textLoad = .idle; wordsRevision = -1 }
+        if tool.isTextTool { loadWords() } else { textLoad = .idle; wordsRevision = -1 }
     }
 
     func flash() { flashCount += 1 }

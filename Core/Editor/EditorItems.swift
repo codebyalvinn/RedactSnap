@@ -108,6 +108,18 @@ extension EditorState {
         return (next, .redaction(redaction.id))
     }
 
+    /// Beberapa kotak sekaligus (Sensor Teks) sebagai satu perubahan. Gagal seluruhnya bila melewati batas item.
+    func addingRedactions(_ rects: [CGRect], style: RedactionStyle) -> EditorState? {
+        let bounds = CGRect(origin: .zero, size: imageSize)
+        let valid = rects.map { $0.standardized.intersection(bounds) }.filter {
+            !$0.isNull && $0.width >= EditorLimits.minRedactionSide && $0.height >= EditorLimits.minRedactionSide
+        }
+        guard !valid.isEmpty, itemCount + valid.count <= EditorLimits.maxItems else { return nil }
+        var next = self
+        next.redactions += valid.map { ManualRedaction(id: UUID(), rect: $0, style: style) }
+        return next
+    }
+
     func addingPrivacyStroke(_ points: [CGPoint], width: CGFloat) -> (state: EditorState, item: EditorItemID)? {
         guard itemCount < EditorLimits.maxItems, !points.isEmpty else { return nil }
         let stroke = PrivacyStroke(id: UUID(), points: points, width: width)

@@ -5,7 +5,7 @@ struct EditorOptionsBar: View {
     @ObservedObject var document: EditorDocument
 
     private var showsStyle: Bool {
-        document.tool == .box || { if case .redaction = document.selection { return true } else { return false } }()
+        document.tool == .box || document.tool == .textBlur || { if case .redaction = document.selection { return true } else { return false } }()
     }
 
     private var showsSize: Bool {
@@ -55,7 +55,8 @@ struct EditorOptionsBar: View {
             .labelsHidden()
             .frame(width: 220)
             .accessibilityLabel("Redaction style")
-            Text("Drag to cover an area").foregroundColor(.secondary)
+            Text(document.tool == .textBlur ? textBlurHint : "Drag to cover an area · ⇧B changes style")
+                .foregroundColor(.secondary)
         } else if showsColors {
             colors
             Text(document.tool == .marker ? "Marker is see-through" : "Drag to draw").foregroundColor(.secondary)
@@ -79,6 +80,15 @@ struct EditorOptionsBar: View {
             Image(systemName: "circle.fill").font(.system(size: 12)).foregroundColor(.secondary)
         }
         .help("Stroke size")
+    }
+
+    private var textBlurHint: String {
+        switch document.textLoad {
+        case .loading: return "Reading text…"
+        case .empty: return "No text found"
+        case .failed: return "Couldn't read text"
+        default: return "Click a word or drag across words to redact them"
+        }
     }
 
     private var textHint: String {

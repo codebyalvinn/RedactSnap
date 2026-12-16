@@ -13,8 +13,9 @@ struct EditorToolbar: View {
             toolButton(.select, symbol: "cursorarrow", name: "Select", key: "V")
             toolButton(.crop, symbol: "crop", name: "Crop", key: "C")
             divider
-            toolButton(.box, symbol: "rectangle.dashed", name: "Redact box (Blur, Pixelate, Solid Bar)", key: "R")
-            toolButton(.privacy, symbol: "eye.slash", name: "Privacy pen (blur)", key: "B")
+            toolButton(.box, symbol: "rectangle.dashed", name: "Redact box (Blur, Pixelate, Solid Bar)", key: "B")
+            toolButton(.privacy, symbol: "eye.slash", name: "Privacy pen (blur)", key: "X")
+            toolButton(.textBlur, symbol: textBlurSymbol, name: "Redact text (select words to hide)", key: "S")
             divider
             toolButton(.pen, symbol: "pencil.tip", name: "Pen", key: "P")
             toolButton(.marker, symbol: markerSymbol, name: "Marker", key: "M")
@@ -34,6 +35,11 @@ struct EditorToolbar: View {
         .font(.system(size: 13))
         .padding(.horizontal, 12)
         .frame(height: 44)
+    }
+
+    private var textBlurSymbol: String {
+        if #available(macOS 14, *) { return "text.redaction" }
+        return "text.cursor"
     }
 
     private var markerSymbol: String {

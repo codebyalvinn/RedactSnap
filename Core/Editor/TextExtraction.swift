@@ -43,4 +43,21 @@ enum TextExtraction {
     static func index(at point: CGPoint, in words: [OCRWord], slack: CGFloat = 6) -> Int? {
         words.firstIndex { $0.rect.insetBy(dx: -slack, dy: -slack).contains(point) }
     }
+
+    /// Kotak sensor untuk kata terpilih: satu kotak per baris (kata bersebelahan menyatu tanpa celah),
+    /// diperluas `padding` px. `words` dalam koordinat gambar yang di-OCR; hasil digeser oleh `origin`
+    /// (mis. pojok crop) ke koordinat gambar sumber.
+    static func lineRects(words: [OCRWord], range: ClosedRange<Int>, origin: CGPoint = .zero,
+                          padding: CGFloat = padding) -> [CGRect] {
+        guard range.lowerBound >= 0, range.upperBound < words.count else { return [] }
+        var byLine: [Int: CGRect] = [:]
+        var order: [Int] = []
+        for word in words[range] {
+            if let existing = byLine[word.line] { byLine[word.line] = existing.union(word.rect) }
+            else { byLine[word.line] = word.rect; order.append(word.line) }
+        }
+        return order.compactMap { byLine[$0] }.map {
+            $0.insetBy(dx: -padding, dy: -padding).offsetBy(dx: origin.x, dy: origin.y)
+        }
+    }
 }
