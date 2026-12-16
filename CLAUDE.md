@@ -232,7 +232,7 @@ DoD kumulatif: build 0 warning baru, semua test hijau, RAM idle Release < 50 MB 
 | H6S4a | ✅ | – | Web: `site.ts` v1.1 (`notarized: false`), section Features + Download dengan langkah Open Anyway (dialog dan tombol dicek di macOS 26.2), klaim notarized/"Nothing is kept" dihapus, biru `#2F6FC6`. Build/lint/typecheck hijau; audit di `../web/docs/AUDIT-H6S4a.md`. JS 178,2 KB dari anggaran 180 KB. Belum di-push: **situs live masih mengklaim notarized.** Alvin: tampilan masih dasar, dirombak di A1–A6. |
 | H6S4b | ◐ | – | A0–A6 selesai dibangun (di-push 2026-12-16): semua adegan 4.0–4.11 + sandbox editor; JS first-load 175,3 KB, `out/` 1,78 MB, CLS 0. Belum lulus: long task CPU 4× sampai 84 ms (batas 50). Belum diukur: Lighthouse, fps GPU, Safari, Firefox, VoiceOver. Rincian: `../web/README.md`. |
 | H6S4b-HF | ◐ | – | Web: tangan SVG berbasis rangka terpasang di demo pintasan dan Recall (F1–F4 tanpa berhenti, izin alvin 2026-12-16). Menunggu penilaian bentuk oleh alvin dan cek Safari. Long task CPU 4× masih di atas 50 ms (72 ms). |
-| H6S4c | ◐ | – | Web: SEO/OG/JSON-LD diperiksa, checklist `../web/docs/POLAR-TEST.md`. Lighthouse desktop 97/99/100/100; mobile 40/99/100/100 dengan server tanpa gzip di mesin sibuk, perlu diulang. Belum: uji bayar sandbox dan produksi oleh alvin. |
+| H6S4c | ◐ | – | Web: SEO/OG/JSON-LD diperiksa, checklist `../web/docs/POLAR-TEST.md`. Lighthouse desktop 100/100/100/100; mobile Performance 56–86 di mesin sibuk (target 95 belum tercapai), lainnya 100. Catatan: `../web/docs/CATATAN-ALVIN.md`. Belum: uji bayar sandbox dan produksi oleh alvin. |
 | H6S5 | ☐ | – | Rilis 1.1.0 (tanpa notarisasi), menutup H5S5 |
 
 ---
