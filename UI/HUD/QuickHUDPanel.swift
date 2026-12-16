@@ -12,6 +12,10 @@ final class QuickHUDPanel: NSPanel {
         Motion.isReduced ? 0 : -slide
     }
 
+    /// Pojok kanan-bawah tempat HUD menempel. NSHostingView bisa mengubah ukuran jendela sendiri saat isi berubah
+    /// (dengan sudut kiri-atas tetap, jadi tumbuh ke kanan-bawah); `refit` selalu kembali ke titik ini.
+    private var anchor = CGPoint.zero
+
     init() {
         super.init(
             contentRect: .zero,
@@ -27,6 +31,19 @@ final class QuickHUDPanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         animationBehavior = .none
+        // Jendela diubah ukurannya oleh isi SwiftUI (kiri-atas tetap): kembalikan ke pojok kanan-bawah seketika.
+        NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: self, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reanchor() }
+        }
+    }
+
+    private var isRefitting = false
+
+    private func reanchor() {
+        guard anchor != .zero, !isRefitting, isVisible else { return }
+        let origin = CGPoint(x: anchor.x - frame.width, y: anchor.y)
+        guard abs(origin.x - frame.minX) > 0.5 || abs(origin.y - frame.minY) > 0.5 else { return }
+        setFrameOrigin(origin)
     }
 
     /// Pojok kanan bawah layar yang memuat kursor. Mengembalikan letak pratinjau di layar.
@@ -50,6 +67,7 @@ final class QuickHUDPanel: NSPanel {
         let target = NSRect(x: area.maxX - size.width - Self.margin, y: area.minY + Self.margin,
                             width: size.width, height: size.height)
         setHidden(false)
+        anchor = CGPoint(x: target.maxX, y: target.minY)
         let preview = model.image.map {
             HUDLayout.previewFrame(in: target, preview: HUDLayout.previewSize(
                 pixels: CGSize(width: $0.width, height: $0.height), availableHeight: availableHeight,
@@ -80,14 +98,21 @@ final class QuickHUDPanel: NSPanel {
         guard let hosting = contentView else { return }
         hosting.layoutSubtreeIfNeeded()
         let size = hosting.fittingSize
-        let target = NSRect(x: frame.maxX - size.width, y: frame.minY, width: size.width, height: size.height)
+        var target = NSRect(x: anchor.x - size.width, y: anchor.y, width: size.width, height: size.height)
+        // Tidak pernah keluar dari area layar yang terlihat.
+        if let area = (screen ?? NSScreen.main)?.visibleFrame {
+            target.origin.x = min(max(target.origin.x, area.minX), area.maxX - target.width)
+            target.origin.y = min(max(target.origin.y, area.minY), area.maxY - target.height)
+        }
         guard target != frame else { return }
+        isRefitting = true
+        defer { if !(animated && !Motion.isReduced) { isRefitting = false } }
         if animated, !Motion.isReduced {
             NSAnimationContext.runAnimationGroup({ context in
                 context.duration = 0.16
                 context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 animator().setFrame(target, display: true)
-            }, completionHandler: { [weak self] in self?.invalidateShadow() })
+            }, completionHandler: { [weak self] in self?.isRefitting = false; self?.invalidateShadow() })
         } else {
             setFrame(target, display: true)
             invalidateShadow()
