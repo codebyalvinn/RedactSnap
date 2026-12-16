@@ -126,15 +126,6 @@ extension EditorState {
         return (next, .annotation(annotation.id))
     }
 
-    /// Panah, kotak garis, dan sorot.
-    func addingShape(_ kind: AnnotationKind, colorIndex: Int) -> (state: EditorState, item: EditorItemID)? {
-        guard itemCount < EditorLimits.maxItems else { return nil }
-        var next = self
-        let annotation = Annotation(id: UUID(), kind: kind, colorIndex: colorIndex)
-        next.annotations.append(annotation)
-        return (next, .annotation(annotation.id))
-    }
-
     /// Lebar goresan (pena, marker, pena privasi) item terpilih, atau nil bila bukan goresan.
     func strokeWidth(of item: EditorItemID) -> CGFloat? {
         switch item {

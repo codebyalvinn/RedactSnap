@@ -314,7 +314,7 @@ final class EditorDocument: ObservableObject {
     /// Panah, kotak, sorot; satu langkah undo.
     @discardableResult
     func addShape(_ kind: AnnotationKind) -> Bool {
-        guard let result = state.addingShape(kind, colorIndex: color(for: tool)) else {
+        guard let result = state.addingAnnotation(kind, colorIndex: color(for: tool)) else {
             if state.isAtItemLimit { reject() }
             return false
         }
@@ -330,7 +330,7 @@ final class EditorDocument: ObservableObject {
             (.rectangle(CGRect(x: w * 0.05, y: h * 0.38, width: w * 0.45, height: h * 0.2)), 1),
             (.arrow(from: CGPoint(x: w * 0.8, y: h * 0.2), to: CGPoint(x: w * 0.55, y: h * 0.45)), 2)
         ]
-        for (kind, color) in kinds { if let r = state.addingShape(kind, colorIndex: color) { commit(r.state) } }
+        for (kind, color) in kinds { if let r = state.addingAnnotation(kind, colorIndex: color) { commit(r.state) } }
     }
 
     private var lastNudge: Date?

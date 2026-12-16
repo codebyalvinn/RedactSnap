@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// Ukuran dan bentuk anotasi (panah, teks, nomor langkah). Murni; dipakai kanvas, hit test, dan hasil akhir.
+/// Ukuran dan bentuk anotasi (panah, kotak, sorot). Murni; dipakai kanvas, hit test, dan hasil akhir.
 enum AnnotationMetrics {
     // MARK: Panah dan kotak
 
@@ -63,7 +63,7 @@ extension AnnotationKind {
         }
     }
 
-    /// Apakah `point` mengenai anotasi ini (garis: dekat tepi; kotak sorot, teks, nomor: di dalam).
+    /// Apakah `point` mengenai anotasi ini (garis: dekat tepi; kotak sorot: di dalam).
     func hit(_ point: CGPoint, tolerance: CGFloat, shortSide: CGFloat) -> Bool {
         let line = EditorLimits.lineWidth(shortSide: shortSide)
         switch self {

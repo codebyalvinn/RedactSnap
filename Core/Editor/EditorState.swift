@@ -10,7 +10,6 @@ struct EditorState: Equatable, Sendable {
     var redactions: [ManualRedaction] = []
     var privacyStrokes: [PrivacyStroke] = []
     var annotations: [Annotation] = []
-    var nextStep = 1
 
     init(imageSize: CGSize, autoRegions: [AutoRegionState] = []) {
         self.imageSize = imageSize

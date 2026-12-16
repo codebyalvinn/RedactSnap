@@ -180,15 +180,6 @@ final class GenieDestinationTests: XCTestCase {
         }
     }
 
-    func testDropRectKeepsAspectWithinMaxSide() {
-        let wide = GenieGeometry.dropRect(around: CGPoint(x: 500, y: 400), aspect: 226.0 / 150.0)
-        XCTAssertEqual(wide.width, 150, accuracy: 0.01)
-        XCTAssertEqual(wide.midX, 500, accuracy: 0.01)
-        let tall = GenieGeometry.dropRect(around: CGPoint(x: 0, y: 0), aspect: 0.5)
-        XCTAssertEqual(tall.height, 150, accuracy: 0.01)
-        XCTAssertEqual(tall.width, 75, accuracy: 0.01)
-    }
-
     func testSlicesShareEdgesTowardStatusItem() {
         let source = CGRect(x: 300, y: 300, width: 226, height: 150)
         let target = GenieGeometry.destination(statusItemFrame: CGRect(x: 1200, y: 875, width: 24, height: 24))

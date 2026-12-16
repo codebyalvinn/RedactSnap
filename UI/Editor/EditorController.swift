@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Siklus hidup editor: satu jendela, fokus/aktivasi, menu Edit sementara, Done/Cancel, pelepasan memori.
+/// Siklus hidup editor: satu jendela, fokus/aktivasi, Done/Cancel, pelepasan memori.
 @MainActor
 final class EditorController: NSObject, NSWindowDelegate {
     private let history: SnapHistory
@@ -10,7 +10,6 @@ final class EditorController: NSObject, NSWindowDelegate {
     private var previousApp: NSRunningApplication?
     private var isClosing = false
 
-    var isOpen: Bool { window != nil }
     var hasChanges: Bool { document?.hasChanges ?? false }
 
     init(history: SnapHistory) {
@@ -99,7 +98,6 @@ final class EditorController: NSObject, NSWindowDelegate {
                                width: size.width, height: size.height), display: false)
         self.window = window
         isClosing = false
-        installEditMenu()
         window.alphaValue = Motion.isReduced ? 1 : 0
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
@@ -234,7 +232,7 @@ final class EditorController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Melepas semuanya: gambar, pratinjau, undo, jendela, menu sementara.
+    /// Melepas semuanya: gambar, pratinjau, undo, jendela.
     private func tearDown(restoreFocus: Bool) {
         guard let window else { return }
         window.delegate = nil
@@ -246,7 +244,6 @@ final class EditorController: NSObject, NSWindowDelegate {
         document = nil
         self.window = nil
         isClosing = false
-        NSApp.mainMenu = nil
         if restoreFocus { reactivatePreviousApp() }
         previousApp = nil
         MemoryRelief.trim()
@@ -267,29 +264,5 @@ final class EditorController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         tearDown(restoreFocus: true)
-    }
-
-    // MARK: Menu Edit sementara
-
-    /// App `.accessory` tidak punya menu; tanpa ini ⌘Z/⌘C/⌘V/⌘A tidak sampai ke text field.
-    private func installEditMenu() {
-        let main = NSMenu()
-        let appItem = NSMenuItem()
-        appItem.submenu = NSMenu()
-        main.addItem(appItem)
-        let editItem = NSMenuItem()
-        let edit = NSMenu(title: "Edit")
-        edit.addItem(NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"))
-        let redo = NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
-        redo.keyEquivalentModifierMask = [.command, .shift]
-        edit.addItem(redo)
-        edit.addItem(.separator())
-        edit.addItem(NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
-        edit.addItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
-        edit.addItem(NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
-        edit.addItem(NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
-        editItem.submenu = edit
-        main.addItem(editItem)
-        NSApp.mainMenu = main
     }
 }

@@ -275,3 +275,9 @@ final class EditorToolsTests: XCTestCase {
         XCTAssertTrue(text.contains("hello"))
     }
 }
+
+private extension TextExtraction {
+    static func copyableText(words: [OCRWord], redactions: [CGRect], mode: EditorSourceMode) -> String {
+        text(from: copyable(words: words, redactions: redactions, mode: mode))
+    }
+}

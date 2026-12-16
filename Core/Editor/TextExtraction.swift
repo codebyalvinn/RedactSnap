@@ -35,10 +35,6 @@ enum TextExtraction {
         return lines.map { $0.joined(separator: " ") }.joined(separator: "\n")
     }
 
-    static func copyableText(words: [OCRWord], redactions: [CGRect], mode: EditorSourceMode) -> String {
-        text(from: copyable(words: words, redactions: redactions, mode: mode))
-    }
-
     /// Kata di bawah `point`, atau yang terdekat pada baris yang sama (toleransi horizontal kecil).
     static func index(at point: CGPoint, in words: [OCRWord], slack: CGFloat = 6) -> Int? {
         words.firstIndex { $0.rect.insetBy(dx: -slack, dy: -slack).contains(point) }

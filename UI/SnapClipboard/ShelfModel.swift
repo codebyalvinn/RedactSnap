@@ -50,7 +50,6 @@ final class ShelfModel: ObservableObject {
     var onFlyoutHover: (Bool) -> Void = { _ in }
     var onCardDrag: (UUID, DragPhase) -> Void = { _, _ in }
     var onCardDragBegan: (UUID, CGRect) -> Void = { _, _ in }
-    var cardSnapshotProvider: (UUID) -> CGImage? = { _ in nil }
 
     private var copyTask: Task<Void, Never>?
     private var undoTask: Task<Void, Never>?

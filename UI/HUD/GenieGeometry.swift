@@ -17,14 +17,6 @@ enum GenieGeometry {
         CGPoint(x: visibleFrame.maxX, y: visibleFrame.minY)
     }
 
-    /// Kotak gambar drag di sekitar titik lepas, sebagai asal Genie menuju ikon menu bar.
-    static func dropRect(around point: CGPoint, aspect: CGFloat, maxSide: CGFloat = 150) -> CGRect {
-        let aspect = max(aspect, 0.01)
-        let size = aspect >= 1 ? CGSize(width: maxSide, height: maxSide / aspect)
-                               : CGSize(width: maxSide * aspect, height: maxSide)
-        return CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height)
-    }
-
     /// Irisan tegak bila tujuan lebih ke samping, mendatar bila lebih ke atas/bawah.
     static func isHorizontalMotion(from source: CGRect, to target: CGPoint) -> Bool {
         abs(target.x - source.midX) / max(source.width, 1) > abs(target.y - source.midY) / max(source.height, 1)

@@ -23,7 +23,7 @@ final class EditorCanvasView: NSView {
     private var draftRect: CGRect?
     private var draftPoints: [CGPoint] = []
     private var textAnchor: Int?
-    /// Anotasi bentuk (panah, kotak, sorot, teks, nomor): dibangun ulang tiap refresh.
+    /// Anotasi bentuk (panah, kotak, sorot): dibangun ulang tiap refresh.
     private let shapesLayer = CALayer()
     private var draftNote: AnnotationKind?
     private let loupeLayer = CALayer()
@@ -418,7 +418,7 @@ final class EditorCanvasView: NSView {
             if rect.height < 12 { rect = rect.insetBy(dx: 0, dy: (rect.height - 12) / 2) }
             guard rect.contains(point) else { continue }
             let area = rect.width * rect.height
-            if best == nil || area < best!.area { best = (region.id, area) }
+            if best.map({ area < $0.area }) ?? true { best = (region.id, area) }
         }
         return best?.id
     }

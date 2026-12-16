@@ -6,6 +6,20 @@ import Foundation
 /// `recognizeWords` khusus fitur salin teks di editor: kata tetap di memori editor, tidak pernah di-log.
 enum TextRecognizer {
     static func recognize(in image: CGImage, timeout: TimeInterval = 3) async throws -> [DetectedRegion] {
+        try await perform(on: image, timeout: timeout, transform: { regions(from: $0, width: $1, height: $2) })
+    }
+
+    /// Kata per kata dengan kotaknya, untuk salin teks dan Sensor Teks.
+    static func recognizeWords(in image: CGImage, timeout: TimeInterval = 3) async throws -> [OCRWord] {
+        try await perform(on: image, timeout: timeout, transform: { words(from: $0, width: $1, height: $2) })
+    }
+
+    /// Satu-satunya pemanggilan Vision: konfigurasi dan batas waktu sama untuk semua pemakai.
+    private static func perform<Output: Sendable>(
+        on image: CGImage,
+        timeout: TimeInterval,
+        transform: @escaping @Sendable ([VNRecognizedTextObservation], Int, Int) -> [Output]
+    ) async throws -> [Output] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         // Wajib false: kamus bahasa akan mengubah API key, token, dan email.
@@ -18,8 +32,7 @@ enum TextRecognizer {
                 autoreleasepool {
                     do {
                         try VNImageRequestHandler(cgImage: image).perform([request])
-                        let found = regions(from: request.results ?? [], width: image.width, height: image.height)
-                        once.resume(with: .success(found))
+                        once.resume(with: .success(transform(request.results ?? [], image.width, image.height)))
                     } catch {
                         once.resume(with: .failure(error))
                     }
@@ -30,31 +43,6 @@ enum TextRecognizer {
                 if once.resume(with: .failure(TextRecognizerError.timedOut)) {
                     request?.cancel()
                 }
-            }
-        }
-    }
-
-    /// Kata per kata dengan kotaknya, untuk salin teks. Konfigurasi Vision sama dengan `recognize`.
-    static func recognizeWords(in image: CGImage, timeout: TimeInterval = 3) async throws -> [OCRWord] {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = false
-        request.recognitionLanguages = ["en-US"]
-
-        return try await withCheckedThrowingContinuation { continuation in
-            let once = SingleResume(continuation)
-            DispatchQueue.global(qos: .userInitiated).async {
-                autoreleasepool {
-                    do {
-                        try VNImageRequestHandler(cgImage: image).perform([request])
-                        once.resume(with: .success(words(from: request.results ?? [], width: image.width, height: image.height)))
-                    } catch {
-                        once.resume(with: .failure(error))
-                    }
-                }
-            }
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak request] in
-                if once.resume(with: .failure(TextRecognizerError.timedOut)) { request?.cancel() }
             }
         }
     }

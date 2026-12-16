@@ -9,7 +9,6 @@ final class GenieAnimator {
     private var window: TransientOverlayWindow?
     private static let signposter = OSSignposter(subsystem: "com.redactsnap.app", category: "genie")
     private static let logger = Logger(subsystem: "com.redactsnap.app", category: "genie")
-    private var stallTimer: Timer?
 
     /// `reversed`: keluar lagi dari titik itu (drop gagal).
     /// `keepsOverlay`: potret tetap di layar setelah selesai (untuk dipudarkan lewat `fadeOut`), supaya
@@ -74,27 +73,6 @@ final class GenieAnimator {
         CATransaction.commit()
         Self.signposter.endInterval("prepare", prepState)
         Self.logger.notice("prepare ms=\(Int((CACurrentMediaTime() - prepStart) * 1000), privacy: .public) slices=\(count, privacy: .public) reversed=\(reversed ? 1 : 0, privacy: .public)")
-        monitorStalls()
-    }
-
-    /// Mengukur jeda terpanjang antar-tick main thread selama animasi (jeda > 33 ms = frame terlewat).
-    private func monitorStalls() {
-        stallTimer?.invalidate()
-        var last = CACurrentMediaTime()
-        var longest = 0.0, over33 = 0
-        let end = last + Motion.duration(0.5)
-        stallTimer = Timer.scheduledTimer(withTimeInterval: 0.004, repeats: true) { [weak self] timer in
-            let now = CACurrentMediaTime()
-            let gap = now - last
-            last = now
-            longest = max(longest, gap)
-            if gap > 0.033 { over33 += 1 }
-            if now > end {
-                timer.invalidate()
-                self?.stallTimer = nil
-                Self.logger.notice("main-thread longest gap ms=\(Int(longest * 1000), privacy: .public) gapsOver33=\(over33, privacy: .public)")
-            }
-        }
     }
 
     /// Memudarkan potret yang ditahan (`keepsOverlay`), lalu melepasnya.

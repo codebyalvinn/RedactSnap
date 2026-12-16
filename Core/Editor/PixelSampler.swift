@@ -28,8 +28,9 @@ enum PixelSampler {
         let side = radius * 2 + 1
         var data = [UInt8](repeating: 0, count: side * side * 4)
         let drawn: Bool = data.withUnsafeMutableBytes { buffer in
-            guard let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
-                                          bytesPerRow: side * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
+                                          bytesPerRow: side * 4, space: space,
                                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
             context.interpolationQuality = .none
             // Piksel (x, y) kiri-atas jatuh di tengah kisi (ruang pengguna CGContext berasal dari kiri-bawah).
@@ -60,9 +61,10 @@ enum PixelSampler {
             let c = color ?? RGB8(r: 128, g: 128, b: 128)
             data[index * 4] = c.r; data[index * 4 + 1] = c.g; data[index * 4 + 2] = c.b
         }
-        guard let provider = CGDataProvider(data: Data(data) as CFData) else { return nil }
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let provider = CGDataProvider(data: Data(data) as CFData) else { return nil }
         return CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4,
-                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                       space: space,
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }

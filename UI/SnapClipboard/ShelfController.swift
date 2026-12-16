@@ -9,6 +9,8 @@ import SwiftUI
 /// Snap Shelf di bawah ikon menu bar, plus flyout `menu ›` dan jendela Guide. Semua isi dilepas saat ditutup.
 @MainActor
 final class ShelfController: NSObject {
+    private static let logger = Logger(subsystem: "com.redactsnap.app", category: "genie")
+
     private let model: ShelfModel
     private let anchor: () -> NSRect
     private let willShow: () -> Void
@@ -153,8 +155,7 @@ final class ShelfController: NSObject {
             Task { @MainActor [weak self, weak panel] in
                 let captureStart = CACurrentMediaTime()
                 let snapshot = await ShelfController.captureWindow(windowID, size: frame.size, scale: scale)
-                Logger(subsystem: "com.redactsnap.app", category: "genie")
-                    .notice("snapshot(ScreenCaptureKit) ms=\(Int((CACurrentMediaTime() - captureStart) * 1000), privacy: .public)")
+                Self.logger.notice("snapshot(ScreenCaptureKit) ms=\(Int((CACurrentMediaTime() - captureStart) * 1000), privacy: .public)")
                 guard let self, let panel, self.shelf === panel else { return }
                 panel.setFrame(frame, display: false)
                 panel.alphaValue = 0.01
@@ -196,10 +197,10 @@ final class ShelfController: NSObject {
     private static func captureWindow(_ id: CGWindowID, size: CGSize, scale: CGFloat) async -> CGImage? {
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-            guard let window = content.windows.first(where: { $0.windowID == id }) else { NSLog("RS genie: window not found"); return nil }
+            guard let window = content.windows.first(where: { $0.windowID == id }) else { logger.error("capture: window not found"); return nil }
             return try await capture(window, size: size, scale: scale)
         } catch {
-            NSLog("RS genie: capture error \(error)")
+            logger.error("capture failed: \(String(describing: type(of: error)), privacy: .public)")
             return nil
         }
     }

@@ -237,7 +237,4 @@ final class SnapHistory: ObservableObject {
             return SnapCard(thumbnail: thumbnail, sourceApp: payload.sourceApp, pixelSize: size)
         }.value
     }
-
-    /// Entri paling baru yang terlihat (untuk Recall HUD).
-    var newestID: UUID? { entries.first?.id }
 }
