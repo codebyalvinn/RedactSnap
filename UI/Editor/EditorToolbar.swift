@@ -21,6 +21,7 @@ struct EditorToolbar: View {
             toolButton(.marker, symbol: markerSymbol, name: "Marker", key: "M")
             divider
             toolButton(.text, symbol: "text.viewfinder", name: "Copy text", key: "T")
+            toolButton(.picker, symbol: "eyedropper", name: "Color picker (copy HEX or RGB)", key: "I")
             Spacer(minLength: 8)
             iconButton("arrow.uturn.backward", name: "Undo", key: "⌘Z", enabled: document.canUndo) { document.undo() }
             iconButton("arrow.uturn.forward", name: "Redo", key: "⇧⌘Z", enabled: document.canRedo) { document.redo() }

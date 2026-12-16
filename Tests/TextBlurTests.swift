@@ -129,3 +129,74 @@ final class CoveredRectsTests: XCTestCase {
         XCTAssertEqual(covered.count, 1 + state.privacyStrokes[0].coverRects.count)
     }
 }
+
+final class PixelSamplerTests: XCTestCase {
+    /// 4×3 piksel: baris atas merah, tengah hijau, bawah biru; kolom kanan putih.
+    private func image() -> CGImage {
+        let colors: [[(UInt8, UInt8, UInt8)]] = [
+            [(255, 0, 0), (255, 0, 0), (255, 0, 0), (255, 255, 255)],
+            [(0, 255, 0), (0, 255, 0), (0, 255, 0), (255, 255, 255)],
+            [(0, 0, 255), (0, 0, 255), (0, 0, 255), (255, 255, 255)]]
+        var data = [UInt8]()
+        for row in colors { for c in row { data += [c.0, c.1, c.2, 255] } }
+        let provider = CGDataProvider(data: Data(data) as CFData)!
+        return CGImage(width: 4, height: 3, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 16,
+                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                       provider: CGDataProvider(data: Data(data) as CFData) ?? provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+    }
+
+    func testSamplesExactPixelsWithTopLeftOrigin() {
+        let image = image()
+        XCTAssertEqual(PixelSampler.sample(image, x: 0, y: 0), RGB8(r: 255, g: 0, b: 0))
+        XCTAssertEqual(PixelSampler.sample(image, x: 2, y: 1), RGB8(r: 0, g: 255, b: 0))
+        XCTAssertEqual(PixelSampler.sample(image, x: 1, y: 2), RGB8(r: 0, g: 0, b: 255))
+        XCTAssertEqual(PixelSampler.sample(image, x: 3, y: 2), RGB8(r: 255, g: 255, b: 255))
+    }
+
+    func testOutsideTheImageIsNil() {
+        XCTAssertNil(PixelSampler.sample(image(), x: -1, y: 0))
+        XCTAssertNil(PixelSampler.sample(image(), x: 4, y: 0))
+        XCTAssertNil(PixelSampler.sample(image(), x: 0, y: 3))
+    }
+
+    func testGridIsTopDownAndMarksOutsidePixelsNil() {
+        let grid = PixelSampler.grid(in: image(), x: 0, y: 0, radius: 1)
+        XCTAssertEqual(grid.count, 9)
+        XCTAssertNil(grid[0])                                       // kiri-atas di luar gambar
+        XCTAssertEqual(grid[4], RGB8(r: 255, g: 0, b: 0))          // tengah = (0,0)
+        XCTAssertEqual(grid[7], RGB8(r: 0, g: 255, b: 0))          // satu baris di bawah tengah
+    }
+
+    func testFormatting() {
+        let color = RGB8(r: 0x3C, g: 0x85, b: 0xE2)
+        XCTAssertEqual(color.hex, "#3C85E2")
+        XCTAssertEqual(color.rgbText, "rgb(60, 133, 226)")
+        XCTAssertEqual(ColorFormat.hex.text(for: color), "#3C85E2")
+        XCTAssertEqual(ColorFormat.rgb.text(for: color), "rgb(60, 133, 226)")
+    }
+
+    /// Area tersensor memberi warna hasil sensor: Solid Bar #262629 terbaca sebagai itu, bukan warna sumber.
+    @MainActor func testPickerReadsTheRedactedRenderNotTheSource() async throws {
+        let size = 40
+        let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: size, height: size))
+        let source = context.makeImage()!
+        let document = EditorDocument(source: source, mode: .live, scale: 1, regions: [], historyEntryID: nil, bakedCount: 0)
+        document.setStyle(.solidBar)
+        document.addRedaction(CGRect(x: 10, y: 10, width: 20, height: 20))
+        document.selectTool(.picker)
+        for _ in 0..<100 where document.loupe(at: CGPoint(x: 20, y: 20)) == nil { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(document.hoverColor, RGB8(r: 0x26, g: 0x26, b: 0x29))
+        _ = document.loupe(at: CGPoint(x: 2, y: 2))
+        XCTAssertEqual(document.hoverColor, RGB8(r: 255, g: 0, b: 0))
+        document.copyPickedColor()
+        XCTAssertEqual(NSPasteboard.general.string(forType: .string), "#FF0000")
+        document.pickerFormat = .rgb
+        document.copyPickedColor()
+        XCTAssertEqual(NSPasteboard.general.string(forType: .string), "rgb(255, 0, 0)")
+        document.pickerFormat = .hex
+    }
+}

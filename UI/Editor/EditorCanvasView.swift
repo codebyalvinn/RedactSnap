@@ -23,6 +23,10 @@ final class EditorCanvasView: NSView {
     private var draftRect: CGRect?
     private var draftPoints: [CGPoint] = []
     private var textAnchor: Int?
+    private let loupeLayer = CALayer()
+    private let loupeCross = CAShapeLayer()
+    private let loupeLabel = CATextLayer()
+    private var lastPickerEvent: NSEvent?
 
     private enum Drag {
         case newCrop(start: CGPoint)
@@ -78,6 +82,27 @@ final class EditorCanvasView: NSView {
         pickedLayer.fillColor = NSColor(red: 0x3C / 255, green: 0x85 / 255, blue: 0xE2 / 255, alpha: 0.38).cgColor
         [wordsLayer, pickedLayer, selectionLayer, draftLayer].forEach { itemsLayer.addSublayer($0) }
         [shadowLayer, imageLayer, itemsLayer, dimLayer, cropBorder, sizeLabel].forEach { layer?.addSublayer($0) }
+        loupeLayer.bounds = CGRect(x: 0, y: 0, width: 117, height: 117)   // 9 piksel × 13
+        loupeLayer.magnificationFilter = .nearest
+        loupeLayer.cornerRadius = 10
+        loupeLayer.masksToBounds = true
+        loupeLayer.borderWidth = 2
+        loupeLayer.borderColor = NSColor.white.cgColor
+        let cross = CGMutablePath()
+        cross.addRect(CGRect(x: 52, y: 52, width: 13, height: 13))
+        loupeCross.path = cross
+        loupeCross.fillColor = nil
+        loupeCross.strokeColor = NSColor.black.cgColor
+        loupeCross.lineWidth = 1.5
+        loupeLayer.addSublayer(loupeCross)
+        loupeLabel.fontSize = 12
+        loupeLabel.alignmentMode = .center
+        loupeLabel.contentsScale = 2
+        loupeLabel.foregroundColor = NSColor.white.cgColor
+        loupeLabel.backgroundColor = NSColor.black.withAlphaComponent(0.75).cgColor
+        loupeLabel.cornerRadius = 9
+        loupeLabel.bounds = CGRect(x: 0, y: 0, width: 150, height: 18)
+        [loupeLayer, loupeLabel].forEach { $0.isHidden = true; layer?.addSublayer($0) }
         for _ in CropHandle.allCases {
             let handle = CALayer()
             handle.backgroundColor = NSColor.white.cgColor
@@ -107,6 +132,7 @@ final class EditorCanvasView: NSView {
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
 
+        if document.tool != .picker { loupeLayer.isHidden = true; loupeLabel.isHidden = true }
         let display = display
         let visible = visible
         shadowLayer.frame = display
@@ -298,7 +324,7 @@ final class EditorCanvasView: NSView {
 
     override func resetCursorRects() {
         guard let document else { return }
-        let cursor: NSCursor = document.tool.isTextTool ? .iBeam : (document.tool == .crop || document.tool.drawsOnCanvas ? .crosshair : .arrow)
+        let cursor: NSCursor = document.tool.isTextTool ? .iBeam : (document.tool == .crop || document.tool == .picker || document.tool.drawsOnCanvas ? .crosshair : .arrow)
         addCursorRect(bounds, cursor: cursor)
         guard document.tool == .select, document.mode == .live else { return }
         for region in document.state.autoRegions {
@@ -337,7 +363,35 @@ final class EditorCanvasView: NSView {
         return best?.id
     }
 
+    /// Pipet: lup 9×9 piksel + teks warna di dekat kursor.
+    private func updateLoupe(_ event: NSEvent?) {
+        guard let document, document.tool == .picker, let event else {
+            loupeLayer.isHidden = true; loupeLabel.isHidden = true
+            return
+        }
+        lastPickerEvent = event
+        let canvas = convert(event.locationInWindow, from: nil)
+        let point = display.contains(canvas) ? imagePoint(event) : nil
+        guard let image = document.loupe(at: point), let color = document.hoverColor else {
+            loupeLayer.isHidden = true; loupeLabel.isHidden = true
+            return
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        loupeLayer.contents = image
+        loupeLabel.string = "\(color.hex)   \(color.rgbText.dropFirst(4).dropLast())"
+        // Di kanan-bawah kursor; berbalik bila mepet tepi.
+        var origin = CGPoint(x: canvas.x + 22, y: canvas.y + 22)
+        if origin.x + 117 > bounds.maxX { origin.x = canvas.x - 22 - 117 }
+        if origin.y + 117 + 24 > bounds.maxY { origin.y = canvas.y - 22 - 117 - 24 }
+        loupeLayer.position = CGPoint(x: origin.x + 58.5, y: origin.y + 58.5)
+        loupeLabel.position = CGPoint(x: origin.x + 58.5, y: origin.y + 117 + 14)
+        loupeLayer.isHidden = false; loupeLabel.isHidden = false
+        CATransaction.commit()
+    }
+
     override func mouseMoved(with event: NSEvent) {
+        updateLoupe(event)
         let id = regionID(at: event)
         if id != hoveredRegion {
             hoveredRegion = id
@@ -346,6 +400,7 @@ final class EditorCanvasView: NSView {
     }
 
     override func mouseExited(with event: NSEvent) {
+        updateLoupe(nil)
         if hoveredRegion != nil { hoveredRegion = nil; refresh() }
     }
 
@@ -377,6 +432,9 @@ final class EditorCanvasView: NSView {
         case .privacy, .pen, .marker:
             drag = .stroke
             draftPoints = [clamped(imagePoint(event))]
+        case .picker:
+            updateLoupe(event)
+            document.copyPickedColor()
         case .text, .textBlur:
             drag = .text
             let point = imagePoint(event)

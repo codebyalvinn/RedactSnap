@@ -25,6 +25,16 @@ final class EditorDocument: ObservableObject {
         didSet { if redactStyle != oldValue { AppDefaults.store.set(redactStyle.rawValue, forKey: Self.styleKey) } }
     }
     static let styleKey = "editorRedactStyle"
+    /// Format salinan color picker (hex / RGB); diingat setelah restart.
+    @Published var pickerFormat: ColorFormat = ColorFormat(rawValue: AppDefaults.store.string(forKey: "editorPickerFormat") ?? "") ?? .hex {
+        didSet { AppDefaults.store.set(pickerFormat.rawValue, forKey: "editorPickerFormat") }
+    }
+    /// Warna di bawah kursor pipet (piksel hasil tersensor), `nil` di luar gambar.
+    @Published private(set) var hoverColor: RGB8?
+    /// Render resolusi penuh + crop (dengan sensor dan anotasi) yang dibaca pipet; hanya ada saat alat Pipet aktif.
+    private var samplingImage: CGImage?
+    private var samplingRevision = -1
+    private var samplingTask: Task<Void, Never>?
     static var savedStyle: RedactionStyle {
         AppDefaults.store.string(forKey: styleKey).flatMap(RedactionStyle.init(rawValue:)) ?? .blur
     }
@@ -137,6 +147,7 @@ final class EditorDocument: ObservableObject {
         // Salin Teks dan Sensor Teks membaca kata dengan aturan berbeda: ganti alat = baca ulang.
         if old.isTextTool != new.isTextTool || (old.isTextTool && old != new) { wordsRevision = -1 }
         if new.isTextTool { loadWords() }
+        if new == .picker { loadSamplingImage() } else { dropSamplingImage() }
     }
 
     // MARK: Item buatan pengguna
@@ -334,6 +345,56 @@ final class EditorDocument: ObservableObject {
         if tool.isTextTool { wordsRevision = -1; loadWords() } else { selectTool(.text) }
     }
 
+    // MARK: Pipet
+
+    /// Sampel diambil dari hasil render tersensor, bukan sumber asli: area tersensor memberi warna hasil sensor.
+    private func loadSamplingImage() {
+        guard let source, samplingRevision != revision else { return }
+        samplingRevision = revision
+        samplingImage = nil
+        samplingTask?.cancel()
+        let snapshot = state
+        let currentRevision = revision
+        samplingTask = Task {
+            let image = await Task.detached(priority: .userInitiated) {
+                EditorRenderer.render(source, state: snapshot, applyCrop: true, drawsAnnotations: true)
+            }.value
+            guard !Task.isCancelled, currentRevision == revision, tool == .picker else { return }
+            samplingImage = image
+            objectWillChange.send()
+        }
+    }
+
+    /// Hanya menerbitkan perubahan nyata, supaya kanvas tidak menggambar ulang tanpa henti.
+    private func setHover(_ color: RGB8?) { if hoverColor != color { hoverColor = color } }
+
+    private func dropSamplingImage() {
+        samplingTask?.cancel()
+        samplingImage = nil
+        samplingRevision = -1
+        setHover(nil)
+    }
+
+    /// Kisi 9×9 di sekitar titik (piksel gambar sumber); memperbarui `hoverColor`. `nil` di luar gambar atau belum siap.
+    func loupe(at point: CGPoint?) -> CGImage? {
+        guard let image = samplingImage, let point else { setHover(nil); return nil }
+        let x = Int((point.x - state.cropRect.minX).rounded(.down)), y = Int((point.y - state.cropRect.minY).rounded(.down))
+        guard x >= 0, y >= 0, x < image.width, y < image.height else { setHover(nil); return nil }
+        let grid = PixelSampler.grid(in: image, x: x, y: y, radius: 4)
+        setHover(grid[4 * 9 + 4])
+        return PixelSampler.loupeImage(from: grid, side: 9)
+    }
+
+    /// Menyalin warna di bawah kursor sebagai teks (`#RRGGBB` atau `rgb(r, g, b)`).
+    func copyPickedColor() {
+        guard let color = hoverColor else { show(message: samplingImage == nil ? "Still reading pixels…" : "Move over the image"); return }
+        let text = pickerFormat.text(for: color)
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        show(message: "Copied \(text) ✓")
+    }
+
     func selectAllText() { if !words.isEmpty { textRange = 0...(words.count - 1) } }
 
     /// Menerapkan bingkai crop sebagai satu langkah undo.
@@ -386,6 +447,7 @@ final class EditorDocument: ObservableObject {
         hasChanges = history.hasChanges
         renderPreview()
         if tool.isTextTool { loadWords() } else { textLoad = .idle; wordsRevision = -1 }
+        if tool == .picker { loadSamplingImage() }
     }
 
     func flash() { flashCount += 1 }
@@ -432,6 +494,7 @@ final class EditorDocument: ObservableObject {
         messageTask?.cancel()
         wordsTask?.cancel()
         words = []
+        dropSamplingImage()
         source = nil
         previewBase = nil
         previewImage = nil

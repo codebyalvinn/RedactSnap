@@ -39,7 +39,9 @@ struct EditorOptionsBar: View {
     }
 
     @ViewBuilder private var content: some View {
-        if document.tool == .text {
+        if document.tool == .picker {
+            picker
+        } else if document.tool == .text {
             Button("Copy All") { document.copyText(all: true) }
                 .buttonStyle(CapsuleButtonStyle(isPrimary: true))
                 .disabled(document.words.isEmpty)
@@ -80,6 +82,31 @@ struct EditorOptionsBar: View {
             Image(systemName: "circle.fill").font(.system(size: 12)).foregroundColor(.secondary)
         }
         .help("Stroke size")
+    }
+
+    @ViewBuilder private var picker: some View {
+        Picker("Format", selection: $document.pickerFormat) {
+            Text("HEX").tag(ColorFormat.hex)
+            Text("RGB").tag(ColorFormat.rgb)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(width: 100)
+        .accessibilityLabel("Color format")
+        if let color = document.hoverColor {
+            RoundedRectangle(cornerRadius: 4)
+                .fill(Color(red: Double(color.r) / 255, green: Double(color.g) / 255, blue: Double(color.b) / 255))
+                .frame(width: 22, height: 16)
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.primary.opacity(0.3), lineWidth: 0.5))
+            Text("\(color.hex)  ·  \(color.rgbText)")
+                .font(.system(size: 12, design: .monospaced))
+                .accessibilityLabel("Color under cursor \(color.hex)")
+            Button("Copy") { document.copyPickedColor() }
+                .buttonStyle(CapsuleButtonStyle(isPrimary: true))
+                .accessibilityLabel("Copy color")
+        } else {
+            Text("Hover over the image · click to copy the color").foregroundColor(.secondary)
+        }
     }
 
     private var textBlurHint: String {

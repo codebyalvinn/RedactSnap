@@ -185,7 +185,7 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 | H5S3 | ◐ | 38 MB | Alat Salin Teks (T): OCR pada gambar yang sudah tersensor + filter kotak sensor, seleksi kata, Copy All/⌘C/⌘A. Tes OCR nyata hijau (kata tersensor tidak tersalin). Belum dicek alvin pada tangkapan layar nyata. `⇧⌘C` menyalin semua teks dari alat mana pun (membaca dulu bila perlu); area tersensor dihitung di `EditorState.coveredRectsRelativeToCrop` (ditest: kotak toggle-off tidak menutupi, crop, manual, pena privasi). Pintasan: salin teks = `T` (spec: `S`, dipakai Sensor Teks). Menunggu cek alvin pada tangkapan teks nyata. |
 | H5S4 | ◐ | – | Baru pena (P) dan marker (M) dengan 5 warna (tombol 1–5). Panah, kotak, highlight, teks, nomor langkah belum. |
 | H5S5 | ☐ | – | Polish, a11y, RAM, DMG 1.1.0 |
-| H5S6 | ☐ | – | STRETCH: Pin, color picker |
+| H5S6 | ◐ | – | Color picker saja, atas permintaan eksplisit alvin (2026-12-16): alat `I`/ikon pipet, lup 9×9 piksel + HEX/RGB, klik menyalin `#RRGGBB` atau `rgb(r, g, b)` (format diingat), sampel dari render tersensor (Solid Bar terbaca `#262629`). Tes sampling hijau. Pin to screen belum. Menunggu cek alvin; RAM penuh belum diukur (render resolusi penuh ditahan selama alat aktif). |
 
 ---
 

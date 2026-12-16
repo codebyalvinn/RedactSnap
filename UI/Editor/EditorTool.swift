@@ -10,6 +10,8 @@ enum EditorTool: Equatable {
     case text
     /// Sensor Teks: pilih kata hasil OCR lalu kata itu disensor.
     case textBlur
+    /// Pipet: ambil warna piksel hasil render (hex / RGB).
+    case picker
 
     /// Alat yang menggambar dengan kursor silang.
     var isTextTool: Bool { self == .text || self == .textBlur }

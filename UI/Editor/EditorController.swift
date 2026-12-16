@@ -144,6 +144,7 @@ final class EditorController: NSObject, NSWindowDelegate {
             return true
         case "r": document.selectTool(.box); return true
         case "x": document.selectTool(.privacy); return true
+        case "i": document.selectTool(.picker); return true
         case "s": document.selectTool(.textBlur); return true
         case "p": document.selectTool(.pen); return true
         case "m": document.selectTool(.marker); return true
