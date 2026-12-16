@@ -21,6 +21,10 @@ final class TransientOverlayWindow: NSWindow {
         contentView = view
     }
 
+    /// Tanpa ini AppKit mendorong jendela ke bawah menu bar; potret Genie jadi bergeser (±14 pt)
+    /// dari jendela aslinya dan terlihat sebagai dua lapis yang bertumpuk.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
     /// Lepas seluruh isi (dan buffer gambarnya).
     func discard() {
         canvas.sublayers?.forEach { $0.removeFromSuperlayer() }
