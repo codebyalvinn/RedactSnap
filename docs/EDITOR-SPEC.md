@@ -1,5 +1,7 @@
 # RedactSnap — Spesifikasi v1.1: Editor (H5S1–H5S5, stretch H5S6)
 
+> **Amandemen v1.2 (2026-12-16):** pintasan aktual ada di CLAUDE.md (blok "Pintasan editor aktual") dan menggantikan §3.1. Alat teks label (`T` lama) dan nomor langkah (`N`) dihapus dari scope. `T` kini = salin teks; Sensor Teks = `S`. Zoom editor, pena, marker, pena privasi, Sensor Teks, dan color picker sudah dibangun (lihat log H5S2–H5S6). Pin to screen belum disetujui.
+
 > Disetujui alvin 2026-12-15 (cakupan). Dikerjakan **setelah** v1.0 rilis (H4S3b: notarisasi + DMG + tag `v1.0.0`).
 > Basis kode: commit `d64f39f` (lihat `docs/FEATURES.md`). Nama tipe/file yang dirujuk di sini diambil dari FEATURES.md; jika di repo berbeda, ikuti repo dan catat di log.
 > Urutan prioritas dokumen: CLAUDE.md → docs/BLUEPRINT.md → docs/SHELF-SPEC.md → **file ini** → `.claude/skills/`.
@@ -371,4 +373,4 @@ enum AnnotationKind: Equatable {
 ---
 
 ## 11. Di luar scope v1.1
-Snap Scroll (v1.2, backlog) · simpan ke file/Export · bentuk bebas (pen/freehand) · panah melengkung · font/ukuran kustom · zoom kanvas > fit · rotasi/flip · filter gambar · blur wajah otomatis · berbagi/upload · Settings window · shortcut kustom · bahasa OCR selain en-US.
+Snap Scroll (v1.2, backlog) · simpan ke file/Export · panah melengkung · font/ukuran kustom · teks label · nomor langkah · pin to screen (belum disetujui) · rotasi/flip · filter gambar · blur wajah otomatis · berbagi/upload · Settings window · shortcut kustom · bahasa OCR selain en-US.

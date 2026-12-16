@@ -227,6 +227,7 @@ H6S4a — Fakta, copy, halaman download
 - DoD 4a: tidak ada klaim terlarang (grep -i "notariz|gatekeeper|verified by apple|pixelate" dan jelaskan setiap hasil), build/lint/typecheck hijau, commit `H6S4a: web facts, copy, download page`. BERHENTI.
 
 H6S4b — Demo sesuai v1.1
+- ANTREAN (2026-12-16): dikerjakan lewat docs/WEB-ANIMATION-PROMPT.md, milestone A0–A6, satu per sesi, setelah H6S4a disetujui. H6S4c sesudah A6. Butir di bawah tetap menjadi syarat minimum.
 - Perluas demo scroll yang ada: (1) ⌘⇧X + seleksi, (2) auto-blur muncul berurutan, (3) Quick HUD bisa diklik (toggle, "Copied ✓"), (4) Snap Shelf + drag dengan efek Genie, (5) Recall ⌥⌘X, (6) Editor: crop → Pixelate/Solid Bar → Sensor Teks → salin teks (teks tersensor tidak ikut) → panah/sorot → color picker. Langkah 6 boleh berupa sandbox interaktif kecil (state React lokal), bukan editor sungguhan.
 - Aturan performa web CLAUDE.md §4: hanya transform + opacity; Genie didekati dengan transform (scale/skew/translate) + opacity, tanpa animasi filter/backdrop-filter/clip-path. Data demo jelas palsu (example.com, sk_test_, 555, 4111…).
 - Mobile dan prefers-reduced-motion: langkah statis berurutan.

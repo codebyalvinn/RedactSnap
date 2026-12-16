@@ -7,7 +7,8 @@ Sumber kebenaran, urut prioritas:
 2. `docs/BLUEPRINT.md` (scope & UX v1.0)
 3. `docs/SHELF-SPEC.md` (Snap Shelf, Recall HUD, Genie drag; amandemen 2026-12-15)
 4. `docs/EDITOR-SPEC.md` (Editor v1.1, H5S1–H5S6; amandemen v1.1 2026-12-15) — berlaku setelah tag `v1.0.0`
-5. `.claude/skills/*/SKILL.md` (detail teknis wajib)
+5. `docs/AMENDMENTS-v1.2.md` + `docs/NEXT-PROMPT.md` (Hari 6: audit, refactor, efisiensi, polish, web, rilis 1.1.0; 2026-12-16). Pintasan editor di §1.2 file ini menggantikan EDITOR-SPEC §3.1.
+6. `.claude/skills/*/SKILL.md` (detail teknis wajib)
 
 ---
 
@@ -30,6 +31,31 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 - **Amandemen 2026-12-15 (disetujui alvin):** riwayat terenkripsi (Snap Clipboard → Snap Shelf), Recall HUD `⌥⌘X`, Open at Login (opt-in), toast launch pertama, dan Genie drag dari shelf **masuk scope v1.0**. Detail: `docs/SHELF-SPEC.md`.
 - **Amandemen v1.1 (disetujui alvin 2026-12-15):** setelah tag `v1.0.0`, **Editor** masuk scope: crop, sensor manual (Blur/Pixelate/Solid Bar), salin teks (tanpa teks tersensor), anotasi ringan (panah, kotak, highlight, teks, nomor langkah). Detail dan DoD: `docs/EDITOR-SPEC.md`. Pin to screen + color picker = stretch (H5S6, butuh persetujuan eksplisit). Snap Scroll = v1.2, hanya di `docs/BACKLOG.md`.
 - Larangan Pixelate/Solid Bar/anotasi di bawah **tetap berlaku untuk v1.0** dan dicabut hanya di dalam Editor v1.1 sesuai EDITOR-SPEC.md.
+- **Amandemen v1.2 (2026-12-16), catatan scope Editor sesuai yang sudah dibangun:**
+  - **Keluar scope (permintaan alvin 2026-12-16):** alat teks label dan nomor langkah. Hapus semua sisanya (model, render, hit test, Guide, RS_PREVIEW, test). Jangan dibangun ulang tanpa permintaan eksplisit.
+  - **Masuk scope (dibangun H5S2–H5S6):** pena privasi, Sensor Teks (pilih kata hasil OCR → disensor), salin teks, color picker (HEX/RGB, dari render tersensor), zoom editor (100–800%), pena dan marker anotasi. Pena/marker dikonfirmasi alvin 2026-12-16 (lihat log H6S0).
+  - **Belum disetujui:** Pin to screen → `docs/BACKLOG.md`.
+  - **Hari 6 tidak menambah fitur.** Hanya audit, refactor tanpa perubahan perilaku, efisiensi, polish UI/UX/a11y, web, dan rilis 1.1.0.
+- **Pintasan editor aktual (menggantikan EDITOR-SPEC §3.1; diverifikasi ulang terhadap kode di H6S0):**
+  | Aksi | Pintasan |
+  |---|---|
+  | Buka editor dari shelf/Recall | `E` (dan ikon Edit di shelf, Quick-HUD, Recall) |
+  | Select | `V` |
+  | Crop | `C` (`↩` terapkan, `Esc` batal) |
+  | Kotak sensor / ganti gaya Blur → Pixelate → Solid Bar | `B` / `⇧B` |
+  | Pena privasi | `X` |
+  | Sensor Teks | `S` |
+  | Salin teks (alat) / salin semua teks dari alat mana pun | `T` / `⇧⌘C` (`⌘A`, `⌘C` di dalam alat) |
+  | Pena / marker | `P` / `M` |
+  | Panah (`⇧` 45°) / kotak garis (`⇧` persegi) / sorot | `A` / `R` / `H` |
+  | Color picker | `I` |
+  | Warna anotasi | `1`–`5` |
+  | Geser item terpilih | panah 1 px, `⇧`+panah 10 px |
+  | Done / tutup | `⌘↩` / `⌘W` |
+  | Salin gambar hasil (di luar alat teks) | `⌘C` |
+  | Undo / redo | `⌘Z` / `⇧⌘Z` |
+  | Zoom | pinch, ⌘/⌥ + gulir, `⌘+` `⌘−` `⌘0` (pas) `⌘1` (100%) |
+  Bentrok yang diketahui: `P` = pena, sedangkan EDITOR-SPEC H5S6 memakai `P` untuk Pin. Bila Pin disetujui kelak, pilih pintasan lain.
 - Dilarang: Pixelate/Solid Bar, onboarding multi-halaman, shortcut kustom, Settings window, simpan ke file selain riwayat terenkripsi, anotasi, mode capture lain, regex kustom, auto-update, telemetri (daftar lengkap di BLUEPRINT §6).
 - Ide di luar scope → tulis 1 baris di `docs/BACKLOG.md`, lalu lanjutkan pekerjaan. Jangan diimplementasikan, bahkan "sekalian".
 - Dilarang menambah dependensi SPM/CocoaPods/binary. v1.0 = **nol dependensi pihak ketiga** (hotkey via Carbon `RegisterEventHotKey`).
@@ -165,6 +191,18 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 - H5S5 Kasus tepi, aksesibilitas, RAM, rilis 1.1.0 (DMG; **tanpa notarisasi** selama belum ada Developer ID, lihat log H4S3b)
 - H5S6 STRETCH: Pin to screen, color picker (hanya bila disetujui)
 
+### Hari 6 · Fase 0–5 — Audit, refactor, efisiensi, polish, web, rilis 1.1.0 (amandemen v1.2)
+**Prompt:** `docs/NEXT-PROMPT.md`. Satu fase per sesi; berhenti dan minta persetujuan alvin di akhir setiap fase. Commit berprefix `H6S<n>:`. Tanpa push/tag/unggah tanpa izin.
+DoD kumulatif: build 0 warning baru, semua test hijau, RAM idle Release < 50 MB (target ≤ 45 MB), tanpa dependensi baru, tanpa log konten, entitlements kosong, format riwayat v2 tidak berubah.
+
+- **H6S0 Audit read-only.** DoD: `docs/AUDIT-H6.md` berisi temuan P0–P3 (file:baris + bukti), baseline RAM (launch, 12 redaksi, 10× editor, color picker + zoom), puncak editor, latensi median/p90 (3 ukuran), CPU idle, tabel utang tercatat, daftar keputusan alvin. Tidak ada perubahan kode.
+- **H6S1 Refactor aman.** DoD: amandemen v1.2 tergabung; sisa teks label/nomor langkah terhapus; nol force-unwrap/`try!`/`as!` di jalur capture → pasteboard → editor Done; file Swift ≤ 400 baris (kecuali beralasan); logika murni terekstrak + test baru; per commit RAM idle ≤ baseline + 1 MB; tanpa perubahan perilaku/teks/visual.
+- **H6S2 Efisiensi.** DoD: `docs/PERF-H6.md` (sebelum/sesudah per perubahan); RAM idle ≤ 45 MB setelah 12 redaksi dan setelah 10× editor + color picker + zoom; puncak editor layar penuh tidak naik dari H5S1 (151 MB, batas 180 MB); latensi 1440×900 tidak naik; CPU idle 0,0%; Leaks 5 menit penuh: 0 leak dari kode sendiri.
+- **H6S3 UI/UX polish.** DoD: tanpa warna literal di luar `Brand.swift`; VoiceOver/Reduce Motion/Reduce Transparency/Increase Contrast/keyboard diperiksa Light & Dark; multi-monitor, Space lain, fullscreen, ikon status tersembunyi; tabel kasus tepi (EDITOR-SPEC §8, BLUEPRINT §5) di FEATURES.md; Guide memakai pintasan aktual; `docs/UX-PROPOSALS-H6.md` (hanya yang disetujui dikerjakan).
+- **H6S4a–c Web (`../web`).** DoD di `../web/CLAUDE.md` §5 M5 (amandemen W4).
+- **H6S4b-A0–A6 Web, cerita scroll + animasi demo** (antrean setelah H6S4a disetujui; mengisi H6S4b, permintaan alvin 2026-12-16). Prompt dan DoD: `docs/WEB-ANIMATION-PROMPT.md`. Satu milestone per sesi; H6S4c sesudah A6.
+- **H6S5 Rilis 1.1.0 (menutup H5S5).** DoD: DoD H5S5 kecuali notarisasi; `MARKETING_VERSION 1.1.0`; DMG universal + SHA-256; `spctl` dicatat apa adanya; entitlements kosong, runtime flag ada; checklist smoke test untuk alvin; `docs/RELEASE-1.1.0.md`; tag `v1.1.0` hanya dengan izin alvin.
+
 ---
 
 ## 3. Log progres
@@ -186,6 +224,14 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 | H5S4 | ◐ | – | Anotasi: pena (P), marker (M), panah `A` (⇧ 45°), kotak garis `R` (⇧ persegi), sorot `H` (multiply 0,35); warna 1–5, pilih/pindah/hapus, panah keyboard geser 1 px (⇧ 10; coalesce 0,5 dtk), semua undoable; ukuran dari sisi pendek gambar. **Teks label dan nomor langkah dihapus atas permintaan alvin (2026-12-16)** (keluar dari scope). Lebar minimum jendela 720→940. Test hijau. Menunggu uji interaktif alvin; RAM Release-uji belum diukur.
 | H5S5 | ☐ | – | Polish, a11y, RAM, DMG 1.1.0 |
 | H5S6 | ◐ | – | Color picker saja, atas permintaan eksplisit alvin (2026-12-16): alat `I`/ikon pipet, lup 9×9 piksel + HEX/RGB, klik menyalin `#RRGGBB` atau `rgb(r, g, b)` (format diingat), sampel dari render tersensor (Solid Bar terbaca `#262629`). Tes sampling hijau. Pin to screen belum. Menunggu cek alvin; RAM penuh belum diukur (render resolusi penuh ditahan selama alat aktif). **Zoom editor** (atas permintaan alvin): pinch, ⌘/⌥ + gulir, ⌘+ ⌘− ⌘0 (pas) ⌘1 (100%), kontrol di status bar; 100%–800% dari ukuran asli, geser dengan gulir; pratinjau beralih ke resolusi penuh saat diperbesar. Tes geometri + dokumen hijau. |
+| H6S0 | ✅ | 45 MB | Audit baca-saja (`docs/AUDIT-H6.md`): P0 1, P1 4, P2 11, P3 6. Baseline Release-uji arm64: launch 26 MB, 12 redaksi 45 MB, 10× editor 48 MB, color picker + zoom 48 MB; halaman padat teks 69 MB; puncak editor 221 MB; latensi median 400×300 pt 307 ms, 1440×900 pt 538 ms (padat 1848 ms); CPU idle 0,0%. **Keputusan alvin 2026-12-16:** OCR gagal = tetap tidak menyalin apa pun + tombol Edit di HUD (Fase 3); P0-1 dan `get-task-allow` diperbaiki di Fase 1; batas RAM < 50 MB berlaku juga untuk halaman padat mulai Fase 2; pena dan marker resmi masuk scope; limit 3 Mac per lisensi. Uji manual dilaporkan selesai oleh alvin, tanpa rincian per butir. |
+| H6S1 | ☐ | – | Gabung amandemen v1.2 + refactor aman |
+| H6S2 | ☐ | – | Efisiensi (docs/PERF-H6.md) |
+| H6S3 | ☐ | – | UI/UX polish, a11y, multi-monitor, kasus tepi |
+| H6S4a | ☐ | – | Web: fakta, copy, halaman download |
+| H6S4b | ☐ | – | Web: demo v1.1 = A0–A6 di `docs/WEB-ANIMATION-PROMPT.md` (setelah H6S4a) |
+| H6S4c | ☐ | – | Web: Polar sandbox, SEO, Lighthouse |
+| H6S5 | ☐ | – | Rilis 1.1.0 (tanpa notarisasi), menutup H5S5 |
 
 ---
 
@@ -202,3 +248,7 @@ Jika skill dan file ini bertentangan, **berhenti dan tanyakan** ke user. Jangan 
 - **`xcodegen-build-loop`**: blok kode di akhir tidak ditutup; perintah build di §1.5 file ini sudah mencakupnya.
 - **Lisensi = Polar (keputusan final user).** Skill menyebut Lemon Squeezy; abaikan bagian itu (LS tutup 31 Mar 2027). Buat `Licensing/PolarLicenseProvider.swift` yang memenuhi protokol `LicenseProvider`: `POST https://api.polar.sh/v1/customer-portal/license-keys/activate`, body JSON `key`, `organization_id`, `label` (nama Mac), tanpa header auth. Simpan `id` aktivasi dari respons. 403 = key dicabut/limit aktivasi, 404 = key tidak dikenal, 422 = input salah. Uji dengan `https://sandbox-api.polar.sh`. `organization_id` dan URL checkout (tombol Buy) **minta ke user**, jangan dikarang.
 - **macOS 13**: `SCScreenshotManager` baru ada di macOS 14, jadi fallback `SCStream` wajib dan wajib diuji (VM macOS 13).
+- **Notarisasi tidak tersedia** (keputusan alvin 2026-12-15: belum ada Developer ID berbayar). DMG 1.0.0 dan 1.1.0 ditandatangani Apple Development tanpa notarisasi; `spctl` akan menolak. Jangan mengklaim "notarized" di mana pun (app, README, web). Langkah notarisasi tetap di atas untuk kelak.
+- **OCR gagal (keputusan alvin 2026-12-16):** tidak menyalin apa pun (sama dengan BLUEPRINT §5 dan log H3S1); HUD mendapat tombol Edit sesuai EDITOR-SPEC §2.3, dikerjakan di H6S3.
+- **Polar produksi** terkonfigurasi di Release (H4S3b) tetapi aktivasi dengan key asli belum diuji. Activation limit di produk Polar = 3 Mac (dikonfirmasi alvin 2026-12-16), sama dengan klaim web.
+- **Build universal:** beri `-destination 'generic/platform=macOS'` saat build Release. Tanpa itu, Xcode di mesin ini hanya membangun arm64 (H6S0).
