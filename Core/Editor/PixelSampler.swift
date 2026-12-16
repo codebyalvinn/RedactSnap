@@ -1,26 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// Satu warna 8-bit sRGB hasil sampling piksel.
-struct RGB8: Equatable, Sendable {
-    let r: UInt8
-    let g: UInt8
-    let b: UInt8
-
-    /// `#RRGGBB`, huruf besar.
-    var hex: String { String(format: "#%02X%02X%02X", r, g, b) }
-    /// `rgb(59, 133, 226)`.
-    var rgbText: String { "rgb(\(r), \(g), \(b))" }
-}
-
-/// Format yang disalin color picker.
-enum ColorFormat: String, CaseIterable, Sendable {
-    case hex
-    case rgb
-
-    func text(for color: RGB8) -> String { self == .hex ? color.hex : color.rgbText }
-}
-
 /// Sampling piksel dari gambar hasil render (EDITOR-SPEC §3.5). Murni, tanpa UI.
 enum PixelSampler {
     /// Kisi `(2 × radius + 1)²` piksel di sekitar (`x`, `y`), baris atas → bawah. Piksel di luar gambar = `nil`.

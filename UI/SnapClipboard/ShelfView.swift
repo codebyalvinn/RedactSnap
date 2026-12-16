@@ -39,7 +39,7 @@ struct ShelfView: View {
                 Text(model.headerTitle).foregroundColor(.secondary)
             }
             Spacer()
-            MenuButton(model: model)
+            ShelfMenuButton(model: model)
         }
         .font(.system(size: 12))
         .frame(height: 22)
@@ -95,31 +95,5 @@ struct ShelfView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: ShelfCardView.size.height + 16)
-    }
-}
-
-/// Tombol `menu ›`: hover membuka flyout, klik mengunci.
-private struct MenuButton: View {
-    @ObservedObject var model: ShelfModel
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: model.onMenuClick) {
-            HStack(spacing: 3) {
-                Text("menu")
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
-            }
-            .font(.system(size: 12, weight: .medium))
-            .foregroundColor(Brand.blue)
-            .padding(.horizontal, 9)
-            .frame(height: 22)
-            .background(Capsule().fill(Brand.blue.opacity(isHovered || model.isFlyoutOpen ? 0.16 : 0.08)))
-        }
-        .buttonStyle(.plain)
-        .onHover { inside in
-            isHovered = inside
-            model.onMenuHover(inside)
-        }
-        .accessibilityLabel("Menu")
     }
 }

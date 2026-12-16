@@ -30,11 +30,11 @@ final class EditorDocument: ObservableObject {
         didSet { AppDefaults.store.set(pickerFormat.rawValue, forKey: "editorPickerFormat") }
     }
     /// Warna di bawah kursor pipet (piksel hasil tersensor), `nil` di luar gambar.
-    @Published private(set) var hoverColor: RGB8?
+    @Published var hoverColor: RGB8?
     /// Render resolusi penuh + crop (dengan sensor dan anotasi) yang dibaca pipet; hanya ada saat alat Pipet aktif.
-    private var samplingImage: CGImage?
-    private var samplingRevision = -1
-    private var samplingTask: Task<Void, Never>?
+    var samplingImage: CGImage?
+    var samplingRevision = -1
+    var samplingTask: Task<Void, Never>?
     static var savedStyle: RedactionStyle {
         AppDefaults.store.string(forKey: styleKey).flatMap(RedactionStyle.init(rawValue:)) ?? .blur
     }
@@ -120,9 +120,9 @@ final class EditorDocument: ObservableObject {
     @Published var markerSize = 1.0
     @Published var privacySize = 1.0
     enum TextLoad { case idle, loading, ready, empty, failed }
-    @Published private(set) var textLoad = TextLoad.idle
+    @Published var textLoad = TextLoad.idle
     /// Kata yang boleh disalin, dalam piksel hasil crop (OCR dijalankan pada gambar yang sudah tersensor).
-    @Published private(set) var words: [OCRWord] = []
+    @Published var words: [OCRWord] = []
     @Published var textRange: ClosedRange<Int>?
     /// Bingkai crop yang sedang diedit (piksel sumber); `nil` di luar alat Crop.
     @Published var cropDraft: CGRect?
@@ -139,10 +139,10 @@ final class EditorDocument: ObservableObject {
     private var fitPreviewFactor: CGFloat = 1
     private var history: EditHistory<EditorState>
     private var previewGeneration = 0
-    private var revision = 0
-    private var wordsRevision = -1
-    private var wordsTask: Task<Void, Never>?
-    private var pendingCopyAll = false
+    var revision = 0
+    var wordsRevision = -1
+    var wordsTask: Task<Void, Never>?
+    var pendingCopyAll = false
     private var dragBase: EditorState?
     private var previewTask: Task<Void, Never>?
     private var messageTask: Task<Void, Never>?
@@ -230,109 +230,6 @@ final class EditorDocument: ObservableObject {
         if new == .picker { loadSamplingImage() } else { dropSamplingImage() }
     }
 
-    // MARK: Item buatan pengguna
-
-    /// Lebar goresan alat (piksel sumber) = default × pengali slider.
-    func width(for tool: EditorTool) -> CGFloat {
-        let side = min(state.imageSize.width, state.imageSize.height)
-        switch tool {
-        case .privacy: return EditorLimits.privacyWidth(shortSide: side) * privacySize
-        case .marker: return EditorLimits.markerWidth(shortSide: side) * markerSize
-        default: return EditorLimits.penWidth(shortSide: side) * penSize
-        }
-    }
-
-    /// Pengali ukuran yang ditampilkan slider: item terpilih bila ada goresan, selain itu alat aktif.
-    var sizeValue: Double {
-        get {
-            if let item = selection, let width = state.strokeWidth(of: item) {
-                let side = min(state.imageSize.width, state.imageSize.height)
-                let base: CGFloat
-                switch item {
-                case .privacy: base = EditorLimits.privacyWidth(shortSide: side)
-                case .annotation:
-                    if case .marker? = state.annotations.first(where: { if case .annotation(let id) = item { return $0.id == id }; return false })?.kind {
-                        base = EditorLimits.markerWidth(shortSide: side)
-                    } else { base = EditorLimits.penWidth(shortSide: side) }
-                case .redaction: base = 1
-                }
-                return Double(width / max(base, 1))
-            }
-            switch tool { case .privacy: return privacySize; case .marker: return markerSize; default: return penSize }
-        }
-        set {
-            let value = min(max(newValue, EditorLimits.sizeRange.lowerBound), EditorLimits.sizeRange.upperBound)
-            switch tool { case .privacy: privacySize = value; case .marker: markerSize = value; case .pen: penSize = value; default: break }
-            if let item = selection, state.strokeWidth(of: item) != nil {
-                let side = min(state.imageSize.width, state.imageSize.height)
-                let base: CGFloat
-                switch item {
-                case .privacy: base = EditorLimits.privacyWidth(shortSide: side)
-                default: base = tool == .marker ? EditorLimits.markerWidth(shortSide: side) : EditorLimits.penWidth(shortSide: side)
-                }
-                updateDrag(state.settingStrokeWidth(item, to: base * CGFloat(value)))
-            }
-            objectWillChange.send()
-        }
-    }
-
-    private func reject() { show(message: "Item limit reached (\(EditorLimits.maxItems))", for: 2) }
-
-    private var shortSide: CGFloat { min(state.imageSize.width, state.imageSize.height) }
-
-    func addRedaction(_ rect: CGRect) {
-        guard let result = state.addingRedaction(rect, style: redactStyle) else {
-            if state.isAtItemLimit { reject() }
-            return
-        }
-        commit(result.state)
-        selection = result.item
-    }
-
-    func addPrivacyStroke(_ points: [CGPoint]) {
-        guard let result = state.addingPrivacyStroke(points, width: width(for: .privacy)) else {
-            if state.isAtItemLimit { reject() }
-            return
-        }
-        commit(result.state)
-    }
-
-    func addStroke(_ points: [CGPoint], marker: Bool) {
-        let kind: AnnotationKind = marker
-            ? .marker(points: points, width: width(for: .marker))
-            : .pen(points: points, width: width(for: .pen))
-        guard let result = state.addingAnnotation(kind, colorIndex: marker ? markerColor : penColor) else {
-            if state.isAtItemLimit { reject() }
-            return
-        }
-        commit(result.state)
-    }
-
-    /// Warna alat: marker dan sorot memakai warna sorot (kuning); alat lain warna tinta (merah).
-    func color(for tool: EditorTool) -> Int { (tool == .marker || tool == .highlight) ? markerColor : penColor }
-
-    /// Panah, kotak, sorot; satu langkah undo.
-    @discardableResult
-    func addShape(_ kind: AnnotationKind) -> Bool {
-        guard let result = state.addingAnnotation(kind, colorIndex: color(for: tool)) else {
-            if state.isAtItemLimit { reject() }
-            return false
-        }
-        commit(result.state)
-        return true
-    }
-
-    /// Pratinjau uji: satu contoh tiap jenis anotasi (hanya dipanggil dari `UIPreview`).
-    func seedAnnotationsForPreview() {
-        let w = state.imageSize.width, h = state.imageSize.height
-        let kinds: [(AnnotationKind, Int)] = [
-            (.highlight(CGRect(x: w * 0.06, y: h * 0.10, width: w * 0.4, height: h * 0.07)), 3),
-            (.rectangle(CGRect(x: w * 0.05, y: h * 0.38, width: w * 0.45, height: h * 0.2)), 1),
-            (.arrow(from: CGPoint(x: w * 0.8, y: h * 0.2), to: CGPoint(x: w * 0.55, y: h * 0.45)), 2)
-        ]
-        for (kind, color) in kinds { if let r = state.addingAnnotation(kind, colorIndex: color) { commit(r.state) } }
-    }
-
     private var lastNudge: Date?
 
     /// Panah keyboard: geser item terpilih 1 px (⇧ 10 px). Rangkaian tekan dalam 0,5 dtk = satu langkah undo.
@@ -359,24 +256,6 @@ final class EditorDocument: ObservableObject {
     }
     private var nudgeTask: Task<Void, Never>?
 
-    func deleteSelection() {
-        guard let item = selection else { return }
-        selection = nil
-        commit(state.removing(item))
-    }
-
-    /// Warna: mengubah warna alat aktif dan, bila ada anotasi terpilih, warnanya.
-    func setColor(_ index: Int) {
-        guard (1...AnnotationPalette.count).contains(index) else { return }
-        if tool == .marker || tool == .highlight { markerColor = index } else { penColor = index }
-        if let item = selection, case .annotation = item { commit(state.recoloring(item, to: index)) }
-    }
-
-    func setStyle(_ style: RedactionStyle) {
-        redactStyle = style
-        if let item = selection, case .redaction = item { commit(state.restyling(item, to: style)) }
-    }
-
     /// Seret (pindah/ubah ukuran) tanpa satu langkah undo per gerakan: satu langkah di `endDrag`.
     func beginDrag() {
         endDrag()              // geser keyboard yang belum dituntaskan = langkah undo sendiri
@@ -401,139 +280,6 @@ final class EditorDocument: ObservableObject {
         state = base           // `history.present` masih base; push lalu sinkron
         commit(final)
     }
-
-    // MARK: Salin teks
-
-    /// OCR pada gambar yang sudah tersensor + crop, jadi teks tersensor tidak pernah terbaca.
-    func loadWords() {
-        guard let source, wordsRevision != revision else { return }
-        wordsRevision = revision
-        textLoad = .loading
-        words = []
-        textRange = nil
-        wordsTask?.cancel()
-        let snapshot = state
-        // Sensor Teks perlu semua kata yang terbaca; filter pola sensitif hanya untuk menyalin.
-        let mode: EditorSourceMode = tool == .textBlur ? .live : mode
-        let currentRevision = revision
-        wordsTask = Task {
-            let result: [OCRWord]? = await Task.detached(priority: .userInitiated) {
-                guard let image = EditorRenderer.render(source, state: snapshot, applyCrop: true) else { return nil }
-                guard let found = try? await TextRecognizer.recognizeWords(in: image, timeout: 8) else { return nil }
-                let covered = snapshot.coveredRectsRelativeToCrop()
-                return TextExtraction.copyable(words: found, redactions: covered, mode: mode)
-            }.value
-            guard !Task.isCancelled, currentRevision == revision else { return }
-            if let result {
-                words = result
-                textLoad = result.isEmpty ? .empty : .ready
-                if pendingCopyAll { pendingCopyAll = false; copyText(all: true) }
-            } else {
-                textLoad = .failed
-                pendingCopyAll = false
-            }
-        }
-    }
-
-    /// Kotak kata dalam piksel gambar sumber.
-    func sourceRect(ofWord index: Int) -> CGRect {
-        guard words.indices.contains(index) else { return .null }
-        return words[index].rect.offsetBy(dx: state.cropRect.minX, dy: state.cropRect.minY)
-    }
-
-    /// Menyalin kata terpilih (atau semuanya) sebagai teks biasa. Mengembalikan jumlah kata.
-    @discardableResult
-    func copyText(all: Bool = false) -> Int {
-        let chosen: [OCRWord]
-        if !all, let range = textRange, range.upperBound < words.count { chosen = Array(words[range]) } else { chosen = words }
-        guard !chosen.isEmpty else { show(message: textLoad == .loading ? "Still reading text…" : "No text to copy"); return 0 }
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(TextExtraction.text(from: chosen), forType: .string)
-        show(message: "Copied \(chosen.count) word\(chosen.count == 1 ? "" : "s")")
-        return chosen.count
-    }
-
-    /// Sensor Teks: menyensor kata terpilih (satu kotak per baris) dengan gaya aktif, satu langkah undo.
-    func blurSelectedWords() {
-        guard let range = textRange, range.upperBound < words.count else { return }
-        let rects = TextExtraction.lineRects(words: words, range: range, origin: state.cropRect.origin)
-        let count = range.count
-        guard let next = state.addingRedactions(rects, style: redactStyle) else {
-            if state.isAtItemLimit || state.itemCount + rects.count > EditorLimits.maxItems { reject() }
-            return
-        }
-        textRange = nil
-        commit(next)
-        show(message: "Redacted \(count) word\(count == 1 ? "" : "s")")
-    }
-
-    /// `⇧B`: gaya sensor berikutnya (Blur → Pixelate → Solid Bar).
-    func cycleStyle() {
-        let all = RedactionStyle.allCases
-        let next = all[((all.firstIndex(of: redactStyle) ?? 0) + 1) % all.count]
-        setStyle(next)
-    }
-
-    /// `⇧⌘C` dari alat mana pun: salin semua teks yang boleh disalin (membaca dulu bila perlu).
-    func copyAllText() {
-        if tool.isTextTool, textLoad == .ready || textLoad == .empty { copyText(all: true); return }
-        pendingCopyAll = true
-        show(message: "Reading text…")
-        if tool.isTextTool { wordsRevision = -1; loadWords() } else { selectTool(.text) }
-    }
-
-    // MARK: Pipet
-
-    /// Sampel diambil dari hasil render tersensor, bukan sumber asli: area tersensor memberi warna hasil sensor.
-    private func loadSamplingImage() {
-        guard let source, samplingRevision != revision else { return }
-        samplingRevision = revision
-        samplingImage = nil
-        samplingTask?.cancel()
-        let snapshot = state
-        let currentRevision = revision
-        samplingTask = Task {
-            let image = await Task.detached(priority: .userInitiated) {
-                EditorRenderer.render(source, state: snapshot, applyCrop: true, drawsAnnotations: true)
-            }.value
-            guard !Task.isCancelled, currentRevision == revision, tool == .picker else { return }
-            samplingImage = image
-            objectWillChange.send()
-        }
-    }
-
-    /// Hanya menerbitkan perubahan nyata, supaya kanvas tidak menggambar ulang tanpa henti.
-    private func setHover(_ color: RGB8?) { if hoverColor != color { hoverColor = color } }
-
-    private func dropSamplingImage() {
-        samplingTask?.cancel()
-        samplingImage = nil
-        samplingRevision = -1
-        setHover(nil)
-    }
-
-    /// Kisi 9×9 di sekitar titik (piksel gambar sumber); memperbarui `hoverColor`. `nil` di luar gambar atau belum siap.
-    func loupe(at point: CGPoint?) -> CGImage? {
-        guard let image = samplingImage, let point else { setHover(nil); return nil }
-        let x = Int((point.x - state.cropRect.minX).rounded(.down)), y = Int((point.y - state.cropRect.minY).rounded(.down))
-        guard x >= 0, y >= 0, x < image.width, y < image.height else { setHover(nil); return nil }
-        let grid = PixelSampler.grid(in: image, x: x, y: y, radius: 4)
-        setHover(grid[4 * 9 + 4])
-        return PixelSampler.loupeImage(from: grid, side: 9)
-    }
-
-    /// Menyalin warna di bawah kursor sebagai teks (`#RRGGBB` atau `rgb(r, g, b)`).
-    func copyPickedColor() {
-        guard let color = hoverColor else { show(message: samplingImage == nil ? "Still reading pixels…" : "Move over the image"); return }
-        let text = pickerFormat.text(for: color)
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
-        show(message: "Copied \(text) ✓")
-    }
-
-    func selectAllText() { if !words.isEmpty { textRange = 0...(words.count - 1) } }
 
     /// Menerapkan bingkai crop sebagai satu langkah undo.
     func applyCrop() {
@@ -573,7 +319,7 @@ final class EditorDocument: ObservableObject {
     /// Setelah riwayat membuat entri baru (yang lama sudah hilang), simpan berikutnya menimpa yang baru.
     func adopt(historyEntryID id: UUID?) { historyEntryID = id }
 
-    private func commit(_ next: EditorState) {
+    func commit(_ next: EditorState) {
         endDrag()
         guard history.push(next) else { return }
         sync()

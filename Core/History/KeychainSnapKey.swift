@@ -2,11 +2,6 @@ import CryptoKit
 import Foundation
 import Security
 
-protocol SnapKeyProviding: Sendable {
-    /// `nil` bila kunci tidak bisa dibaca atau dibuat; riwayat lalu tidak menyimpan apa pun.
-    func key() -> SymmetricKey?
-}
-
 /// Kunci acak 256-bit di Keychain, terikat ke Mac ini. Hilang = gambar lama tak terbaca (dibuang).
 final class KeychainSnapKey: SnapKeyProviding, @unchecked Sendable {
     private let service: String
@@ -52,11 +47,4 @@ final class KeychainSnapKey: SnapKeyProviding, @unchecked Sendable {
         query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
     }
-}
-
-/// Untuk test dan pratinjau.
-struct FixedSnapKey: SnapKeyProviding {
-    let value: SymmetricKey?
-    init(_ value: SymmetricKey? = SymmetricKey(size: .bits256)) { self.value = value }
-    func key() -> SymmetricKey? { value }
 }

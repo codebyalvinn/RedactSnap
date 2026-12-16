@@ -1,33 +1,5 @@
 import SwiftUI
 
-/// Baris yang bisa dipilih di flyout, urut atas ke bawah. Dipakai view dan navigasi keyboard.
-enum FlyoutItem: Equatable {
-    case redact, recall, buy, enterLicense, login, clearHistory, guide, about, quit
-}
-
-extension ShelfModel {
-    /// Baris yang aktif saat ini (urutan = urutan tampil, tanpa baris status dan menu Auto-delete).
-    var flyoutItems: [FlyoutItem] {
-        var items: [FlyoutItem] = [.redact, .recall]
-        if !isLicensed {
-            if canBuy { items.append(.buy) }
-            items.append(.enterLicense)
-        }
-        items += [.login, .clearHistory, .guide, .about, .quit]
-        return items
-    }
-
-    func moveFlyoutSelection(_ delta: Int) {
-        let count = flyoutItems.count
-        guard count > 0 else { return }
-        guard let current = flyoutSelection else {
-            flyoutSelection = delta > 0 ? 0 : count - 1
-            return
-        }
-        flyoutSelection = (current + delta + count) % count
-    }
-}
-
 /// Flyout `menu ›`: aksi, lisensi, Auto-delete, Open at Login, Guide, About, Quit.
 struct FlyoutView: View {
     static let width: CGFloat = 248

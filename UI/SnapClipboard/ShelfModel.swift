@@ -1,17 +1,6 @@
 import AppKit
 import Combine
 
-/// Aksi dari shelf dan flyout ke app.
-struct ShelfActions {
-    var redactArea: () -> Void = {}
-    var recall: () -> Void = {}
-    var enterLicense: () -> Void = {}
-    var buy: () -> Void = {}
-    var showAbout: () -> Void = {}
-    var quit: () -> Void = {}
-    var edit: (UUID) -> Void = { _ in }
-}
-
 /// Keadaan Snap Shelf dan flyout-nya. Kartu hanya dimuat saat terlihat dan dilepas saat shelf ditutup.
 @MainActor
 final class ShelfModel: ObservableObject {
