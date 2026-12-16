@@ -200,3 +200,43 @@ final class PixelSamplerTests: XCTestCase {
         document.pickerFormat = .hex
     }
 }
+
+@MainActor final class EditorDocumentZoomTests: XCTestCase {
+    private func document(scale: CGFloat = 2) -> EditorDocument {
+        let context = CGContext(data: nil, width: 1000, height: 500, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let doc = EditorDocument(source: context.makeImage()!, mode: .live, scale: scale, regions: [], historyEntryID: nil, bakedCount: 0)
+        doc.canvasBounds = CGRect(x: 0, y: 0, width: 548, height: 300)
+        return doc
+    }
+
+    func testPercentIsRelativeToActualSizeAndStepsClampAtFit() {
+        let doc = document()
+        // Gambar 1000 px, scale 2 → 500 pt asli; tampil 500 pt → 100%.
+        XCTAssertEqual(doc.zoomPercent, 100)
+        doc.zoomOut()
+        XCTAssertEqual(doc.zoom, 1, "tidak bisa lebih kecil dari pas")
+        doc.zoomIn()
+        XCTAssertEqual(doc.zoomPercent, 125)
+    }
+
+    func testZoomIsCappedAt800PercentAndFitResets() {
+        let doc = document()
+        for _ in 0..<40 { doc.zoomIn() }
+        XCTAssertEqual(doc.zoomPercent, 800)
+        doc.panBy(CGSize(width: -50, height: 20))
+        XCTAssertNotEqual(doc.pan, .zero)
+        doc.zoomToFit()
+        XCTAssertEqual(doc.zoom, 1)
+        XCTAssertEqual(doc.pan, .zero)
+    }
+
+    func testActualSizeAndPanOnlyWhenZoomed() {
+        let doc = document()
+        doc.panBy(CGSize(width: 30, height: 30))
+        XCTAssertEqual(doc.pan, .zero, "tidak ada geser saat pas")
+        doc.setZoom(3)
+        doc.zoomToActualSize()
+        XCTAssertEqual(doc.zoomPercent, 100)
+    }
+}

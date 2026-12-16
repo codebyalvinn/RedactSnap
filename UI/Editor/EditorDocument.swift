@@ -45,6 +45,70 @@ final class EditorDocument: ObservableObject {
     struct ShortcutHint: Equatable { let name: String; let key: String }
     @Published var hoveredHint: ShortcutHint?
 
+    // MARK: Zoom
+    /// 1 = pas di jendela. Geser dalam titik kanvas, dijepit oleh `EditorGeometry`.
+    @Published private(set) var zoom: CGFloat = 1
+    @Published private(set) var pan: CGSize = .zero
+    /// Ukuran kanvas terakhir; diisi kanvas saat layout.
+    var canvasBounds: CGRect = .zero {
+        didSet { if oldValue.size != canvasBounds.size { objectWillChange.send() } }
+    }
+    static let maxPercent: CGFloat = 800
+    static let zoomStep: CGFloat = 1.25
+
+    private var fitFactor: CGFloat {
+        let fit = EditorGeometry.displayRect(visible: visibleRect, in: canvasBounds)
+        return visibleRect.width > 0 ? fit.width / visibleRect.width : 1
+    }
+    /// 100% = ukuran asli (1 piksel gambar = 1 piksel layar).
+    var zoomPercent: Int { Int((fitFactor * zoom * scale * 100).rounded()) }
+    private var maxZoom: CGFloat { max(1, (Self.maxPercent / 100 / scale) / max(fitFactor, 0.0001)) }
+
+    var displayRect: CGRect {
+        EditorGeometry.displayRect(visible: visibleRect, in: canvasBounds, zoom: zoom, pan: pan)
+    }
+
+    /// Zoom ke `value` (kelipatan dari "pas"), titik `anchor` (kanvas) tetap di tempatnya; pusat bila nil.
+    func setZoom(_ value: CGFloat, anchor: CGPoint? = nil) {
+        guard canvasBounds.width > 0 else { return }
+        let target = min(max(value, 1), maxZoom)
+        guard abs(target - zoom) > 0.0001 else { return }
+        let point = anchor ?? CGPoint(x: canvasBounds.midX, y: canvasBounds.midY)
+        let result = EditorGeometry.zoomed(visible: visibleRect, bounds: canvasBounds, zoom: zoom, pan: pan, to: target, anchor: point)
+        zoom = result.zoom
+        pan = result.pan
+        updatePreviewResolution()
+    }
+
+    func zoomIn(anchor: CGPoint? = nil) { setZoom(zoom * Self.zoomStep, anchor: anchor) }
+    func zoomOut(anchor: CGPoint? = nil) { setZoom(zoom / Self.zoomStep, anchor: anchor) }
+    func zoomToFit() { setZoom(1); pan = .zero }
+
+    /// Ukuran asli (100%).
+    func zoomToActualSize() {
+        let actual = 1 / scale / max(fitFactor, 0.0001)
+        setZoom(actual)
+    }
+
+    func panBy(_ delta: CGSize) {
+        guard zoom > 1 else { return }
+        let area = canvasBounds.insetBy(dx: EditorGeometry.canvasPadding, dy: EditorGeometry.canvasPadding).size
+        let fit = EditorGeometry.displayRect(visible: visibleRect, in: canvasBounds)
+        let size = CGSize(width: fit.width * zoom, height: fit.height * zoom)
+        pan = EditorGeometry.clampedPan(CGSize(width: pan.width + delta.width, height: pan.height + delta.height), size: size, area: area)
+    }
+
+    /// Diperbesar: pratinjau memakai resolusi penuh supaya teks kecil tetap tajam; kembali ke versi kecil saat pas.
+    private func updatePreviewResolution() {
+        guard let source else { return }
+        let needsFull = zoom > 1.01 && fitPreviewFactor != 1
+        if needsFull, previewFactor != 1 {
+            previewBase = source; previewFactor = 1; renderPreview()
+        } else if !needsFull, previewFactor != fitPreviewFactor, let base = fitPreviewBase {
+            previewBase = base; previewFactor = fitPreviewFactor; renderPreview()
+        }
+    }
+
     /// Alat aktif (atau goresan terpilih) yang memunculkan slider ukuran.
     var showsSizeControl: Bool {
         if tool == .pen || tool == .marker || tool == .privacy { return true }
@@ -71,6 +135,8 @@ final class EditorDocument: ObservableObject {
     private(set) var source: CGImage?
     private var previewBase: CGImage?
     private var previewFactor: CGFloat = 1
+    private var fitPreviewBase: CGImage?
+    private var fitPreviewFactor: CGFloat = 1
     private var history: EditHistory<EditorState>
     private var previewGeneration = 0
     private var revision = 0
@@ -98,6 +164,8 @@ final class EditorDocument: ObservableObject {
         if let base = EditorRenderer.previewBase(of: source) {
             previewBase = base.image
             previewFactor = base.factor
+            fitPreviewBase = base.image
+            fitPreviewFactor = base.factor
         }
         Self.logger.notice("editor open mode=\(mode == .live ? "live" : "committed", privacy: .public) size=\(source.width, privacy: .public)x\(source.height, privacy: .public)")
         renderPreview()
@@ -154,6 +222,7 @@ final class EditorDocument: ObservableObject {
         if new != .select { selection = nil }
         textRange = nil
         cropDraft = new == .crop ? state.cropRect : nil
+        if new == .crop || old == .crop { zoomToFit() }   // area crop dan hasil crop beda; mulai dari tampilan pas
         // Salin Teks dan Sensor Teks membaca kata dengan aturan berbeda: ganti alat = baca ulang.
         if old.isTextTool != new.isTextTool || (old.isTextTool && old != new) { wordsRevision = -1 }
         if new.isTextTool { loadWords() }
@@ -507,6 +576,7 @@ final class EditorDocument: ObservableObject {
         dropSamplingImage()
         source = nil
         previewBase = nil
+        fitPreviewBase = nil
         previewImage = nil
         cropDraft = nil
     }

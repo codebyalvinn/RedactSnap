@@ -118,13 +118,15 @@ final class EditorCanvasView: NSView {
 
     override func layout() {
         super.layout()
+        document?.canvasBounds = bounds
+        layer?.masksToBounds = true       // gambar yang diperbesar tidak boleh keluar dari kanvas
         refresh()
     }
 
     // MARK: Tampilan
 
     private var visible: CGRect { document?.visibleRect ?? .zero }
-    private var display: CGRect { EditorGeometry.displayRect(visible: visible, in: bounds) }
+    private var display: CGRect { document?.displayRect ?? .zero }
 
     func refresh() {
         guard let document else { return }
@@ -136,6 +138,7 @@ final class EditorCanvasView: NSView {
         let display = display
         let visible = visible
         shadowLayer.frame = display
+        shadowLayer.isHidden = document.zoom > 1.01
         shadowLayer.shadowPath = CGPath(roundedRect: shadowLayer.bounds, cornerWidth: 8, cornerHeight: 8, transform: nil)
         imageLayer.frame = display
         imageLayer.contents = document.previewImage
@@ -388,6 +391,34 @@ final class EditorCanvasView: NSView {
         loupeLabel.position = CGPoint(x: origin.x + 58.5, y: origin.y + 117 + 14)
         loupeLayer.isHidden = false; loupeLabel.isHidden = false
         CATransaction.commit()
+    }
+
+    // MARK: Zoom dan geser
+
+    private func canvasPoint(_ event: NSEvent) -> CGPoint { convert(event.locationInWindow, from: nil) }
+
+    /// Cubit di trackpad: zoom di sekitar kursor.
+    override func magnify(with event: NSEvent) {
+        guard let document else { return }
+        document.setZoom(document.zoom * (1 + event.magnification), anchor: canvasPoint(event))
+        updateLoupe(lastPickerEvent)
+    }
+
+    /// Geser dua jari / roda mouse = geser gambar (saat diperbesar); ⌘/⌥/⌃ + gulir = zoom di sekitar kursor.
+    override func scrollWheel(with event: NSEvent) {
+        guard let document else { return }
+        let zoomModifiers: NSEvent.ModifierFlags = [.command, .option, .control]
+        if !event.modifierFlags.intersection(zoomModifiers).isEmpty {
+            let delta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY / 120 : event.scrollingDeltaY / 12
+            document.setZoom(document.zoom * pow(1.25, delta), anchor: canvasPoint(event))
+        } else {
+            let scale: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 12
+            // Roda mouse biasa: Shift = horizontal.
+            var dx = event.scrollingDeltaX * scale, dy = event.scrollingDeltaY * scale
+            if !event.hasPreciseScrollingDeltas, event.modifierFlags.contains(.shift), dx == 0 { dx = dy; dy = 0 }
+            document.panBy(CGSize(width: dx, height: dy))
+        }
+        updateLoupe(lastPickerEvent)
     }
 
     override func mouseMoved(with event: NSEvent) {

@@ -169,6 +169,10 @@ final class EditorController: NSObject, NSWindowDelegate {
             if shift { document.copyAllText() }          // ⇧⌘C: semua teks yang boleh disalin
             else if document.tool == .text { document.copyText() } else { finish(closeAfter: false) }
             return true
+        case "=", "+": document.zoomIn(); return true
+        case "-": document.zoomOut(); return true
+        case "0": document.zoomToFit(); return true
+        case "1": document.zoomToActualSize(); return true
         case "a" where document.tool == .text:
             document.selectAllText()
             return true

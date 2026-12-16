@@ -35,6 +35,41 @@ enum EditorGeometry {
                       width: size.width, height: size.height)
     }
 
+    // MARK: Zoom dan geser
+
+    /// `zoom` 1 = pas di jendela (aspect-fit); lebih besar = diperbesar terhadap pusat area lalu digeser `pan`.
+    /// Geser dijepit supaya gambar tidak keluar dari area; bila gambar lebih kecil dari area, tetap di tengah.
+    static func displayRect(visible: CGRect, in bounds: CGRect, zoom: CGFloat, pan: CGSize,
+                            inset: CGFloat = canvasPadding) -> CGRect {
+        let fit = displayRect(visible: visible, in: bounds, inset: inset)
+        guard fit != .zero else { return fit }
+        let size = CGSize(width: fit.width * max(zoom, 0.01), height: fit.height * max(zoom, 0.01))
+        let area = bounds.insetBy(dx: inset, dy: inset)
+        let limited = clampedPan(pan, size: size, area: area.size)
+        return CGRect(x: area.midX - size.width / 2 + limited.width, y: area.midY - size.height / 2 + limited.height,
+                      width: size.width, height: size.height)
+    }
+
+    static func clampedPan(_ pan: CGSize, size: CGSize, area: CGSize) -> CGSize {
+        let maxX = max(0, (size.width - area.width) / 2), maxY = max(0, (size.height - area.height) / 2)
+        return CGSize(width: min(max(pan.width, -maxX), maxX), height: min(max(pan.height, -maxY), maxY))
+    }
+
+    /// Zoom baru dengan titik gambar di bawah `anchor` (koordinat kanvas) tetap di tempatnya.
+    static func zoomed(visible: CGRect, bounds: CGRect, zoom: CGFloat, pan: CGSize, to newZoom: CGFloat,
+                       anchor: CGPoint, inset: CGFloat = canvasPadding) -> (zoom: CGFloat, pan: CGSize) {
+        let old = displayRect(visible: visible, in: bounds, zoom: zoom, pan: pan, inset: inset)
+        guard old != .zero, zoom > 0 else { return (zoom, pan) }
+        let ratio = newZoom / zoom
+        // Titik gambar (0…1 pada tampilan) di bawah anchor.
+        let u = (anchor.x - old.minX) / old.width, v = (anchor.y - old.minY) / old.height
+        let size = CGSize(width: old.width * ratio, height: old.height * ratio)
+        let area = bounds.insetBy(dx: inset, dy: inset)
+        let minX = anchor.x - u * size.width, minY = anchor.y - v * size.height
+        let wanted = CGSize(width: minX + size.width / 2 - area.midX, height: minY + size.height / 2 - area.midY)
+        return (newZoom, clampedPan(wanted, size: size, area: area.size))
+    }
+
     static func factor(visible: CGRect, display: CGRect) -> CGFloat {
         visible.width > 0 ? display.width / visible.width : 1
     }

@@ -110,3 +110,49 @@ final class EditorGeometryTests: XCTestCase {
         XCTAssertEqual(tiny, EditorGeometry.minWindow)
     }
 }
+
+final class EditorZoomGeometryTests: XCTestCase {
+    private let visible = CGRect(x: 0, y: 0, width: 1000, height: 500)
+    private let bounds = CGRect(x: 0, y: 0, width: 548, height: 300)   // area dalam = 500 × 252
+
+    func testZoomOneEqualsFit() {
+        XCTAssertEqual(EditorGeometry.displayRect(visible: visible, in: bounds, zoom: 1, pan: .zero),
+                       EditorGeometry.displayRect(visible: visible, in: bounds))
+    }
+
+    func testZoomScalesAboutTheCenterAndPanIsClamped() {
+        let fit = EditorGeometry.displayRect(visible: visible, in: bounds)
+        let zoomed = EditorGeometry.displayRect(visible: visible, in: bounds, zoom: 4, pan: .zero)
+        XCTAssertEqual(zoomed.width, fit.width * 4, accuracy: 0.001)
+        XCTAssertEqual(zoomed.midX, fit.midX, accuracy: 0.001)
+        // Geser berlebihan: tepi kiri gambar berhenti tepat di tepi kiri area (inset 24).
+        let far = EditorGeometry.displayRect(visible: visible, in: bounds, zoom: 4, pan: CGSize(width: 99999, height: 0))
+        XCTAssertEqual(far.minX, 24, accuracy: 0.001)
+        let farLeft = EditorGeometry.displayRect(visible: visible, in: bounds, zoom: 4, pan: CGSize(width: -99999, height: 0))
+        XCTAssertEqual(farLeft.maxX, bounds.maxX - 24, accuracy: 0.001)
+    }
+
+    func testImageSmallerThanTheAreaStaysCentered() {
+        let rect = EditorGeometry.displayRect(visible: visible, in: bounds, zoom: 0.5, pan: CGSize(width: 80, height: 80))
+        XCTAssertEqual(rect.midX, bounds.midX, accuracy: 0.001)
+        XCTAssertEqual(rect.midY, bounds.midY, accuracy: 0.001)
+    }
+
+    /// Titik gambar di bawah kursor tidak bergeser saat zoom.
+    func testZoomKeepsThePointUnderTheCursorFixed() {
+        let anchor = CGPoint(x: 400, y: 120)
+        let before = EditorGeometry.displayRect(visible: visible, in: bounds, zoom: 1, pan: .zero)
+        let imagePoint = EditorGeometry.imagePoint(fromCanvas: anchor, display: before, visible: visible)
+        let result = EditorGeometry.zoomed(visible: visible, bounds: bounds, zoom: 1, pan: .zero, to: 3, anchor: anchor)
+        let after = EditorGeometry.displayRect(visible: visible, in: bounds, zoom: result.zoom, pan: result.pan)
+        let back = EditorGeometry.canvasPoint(fromImage: imagePoint, display: after, visible: visible)
+        XCTAssertEqual(back.x, anchor.x, accuracy: 0.01)
+        XCTAssertEqual(back.y, anchor.y, accuracy: 0.01)
+    }
+
+    func testZoomOutReturnsToCenterPan() {
+        let zoomedIn = EditorGeometry.zoomed(visible: visible, bounds: bounds, zoom: 1, pan: .zero, to: 4, anchor: CGPoint(x: 80, y: 60))
+        let out = EditorGeometry.zoomed(visible: visible, bounds: bounds, zoom: zoomedIn.zoom, pan: zoomedIn.pan, to: 1, anchor: CGPoint(x: 80, y: 60))
+        XCTAssertEqual(out.pan, .zero)
+    }
+}
