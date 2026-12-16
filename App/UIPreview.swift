@@ -92,13 +92,13 @@ enum UIPreview {
     private static func fill(_ history: SnapHistory) {
         let apps = ["Slack", "Safari", "Terminal", "Mail", "Notes"]
         for (index, count) in [3, 1, 0, 2, 4].enumerated() {
-            guard let png = samplePNG(seed: count) else { continue }
+            // Kartu ke-2 dari kiri sangat lebar (seperti tangkapan baris menu/terminal): menguji hit-test gambar yang meluap.
+            guard let png = samplePNG(seed: count, size: index == 3 ? CGSize(width: 1400, height: 260) : CGSize(width: 320, height: 200)) else { continue }
             history.add(png: png, redactedCount: count, sourceApp: apps[index])
         }
     }
 
-    private static func samplePNG(seed: Int) -> Data? {
-        let size = CGSize(width: 320, height: 200)
+    private static func samplePNG(seed: Int, size: CGSize = CGSize(width: 320, height: 200)) -> Data? {
         guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
                                       bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }

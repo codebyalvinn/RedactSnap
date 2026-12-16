@@ -24,6 +24,9 @@ struct ShelfCardView: View {
                                   anchor: curve.anchor, perspective: 0.3)
                 .scaleEffect(Motion.isReduced ? 1 : curve.scale)
                 .opacity(Motion.isReduced ? 1 : Double(curve.opacity))
+                // Gambar yang lebih lebar dari kartu meluap ke tetangganya; `clipped()` hanya memotong gambar,
+                // bukan hit-test. Tanpa ini kartu di sebelahnya merebut hover dan klik dari kartu ini.
+                .allowsHitTesting(false)
             // Lapisan mouse tidak ikut terdistorsi (NSView), jadi hanya aktif bila kartu cukup tegak.
             DragSourceView(
                 onClick: { _ in if curve.isInteractive { model.copy(entry.id) } },
@@ -47,6 +50,7 @@ struct ShelfCardView: View {
             .padding(8)
         }
         .frame(width: Self.size.width, height: Self.size.height)
+        .contentShape(Rectangle())
         .offset(y: isHovered && !Motion.isReduced && curve.isInteractive ? -2 : 0)
         .opacity(isDragging ? 0.4 : 1)
         .animation(Motion.spring, value: isHovered)
