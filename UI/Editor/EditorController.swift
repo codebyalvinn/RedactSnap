@@ -165,7 +165,8 @@ final class EditorController: NSObject, NSWindowDelegate {
         case "w": requestClose(); return true
         case "c":
             // Alat Salin Teks: teks terpilih (atau semua); selain itu gambar hasil.
-            if document.tool == .text { document.copyText() } else { finish(closeAfter: false) }
+            if shift { document.copyAllText() }          // ⇧⌘C: semua teks yang boleh disalin
+            else if document.tool == .text { document.copyText() } else { finish(closeAfter: false) }
             return true
         case "a" where document.tool == .text:
             document.selectAllText()

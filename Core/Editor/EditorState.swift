@@ -28,6 +28,17 @@ struct EditorState: Equatable, Sendable {
         autoRegions.filter { $0.isRedacted && $0.rect.intersects(cropRect) }
     }
 
+    /// Semua area yang tersensor, relatif terhadap pojok crop (koordinat gambar yang di-OCR).
+    /// Teks di dalamnya tidak boleh tersalin (EDITOR-SPEC §4).
+    func coveredRectsRelativeToCrop() -> [CGRect] {
+        let origin = cropRect.origin
+        func local(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: -origin.x, dy: -origin.y) }
+        var covered = activeRegions().map { local($0.rect.insetBy(dx: -BlurRenderer.padding, dy: -BlurRenderer.padding)) }
+        covered += redactions.map { local($0.rect) }
+        covered += privacyStrokes.flatMap { $0.coverRects.map(local) }
+        return covered
+    }
+
     /// Jumlah sensor di hasil akhir: otomatis aktif + manual yang masih terlihat setelah crop.
     var activeRedactionCount: Int {
         activeRegions().count + redactions.filter { $0.rect.intersects(cropRect) }.count

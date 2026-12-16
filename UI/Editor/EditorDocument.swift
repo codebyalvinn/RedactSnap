@@ -56,6 +56,7 @@ final class EditorDocument: ObservableObject {
     private var revision = 0
     private var wordsRevision = -1
     private var wordsTask: Task<Void, Never>?
+    private var pendingCopyAll = false
     private var dragBase: EditorState?
     private var previewTask: Task<Void, Never>?
     private var messageTask: Task<Void, Never>?
@@ -270,19 +271,17 @@ final class EditorDocument: ObservableObject {
             let result: [OCRWord]? = await Task.detached(priority: .userInitiated) {
                 guard let image = EditorRenderer.render(source, state: snapshot, applyCrop: true) else { return nil }
                 guard let found = try? await TextRecognizer.recognizeWords(in: image, timeout: 8) else { return nil }
-                let origin = snapshot.cropRect.origin
-                func local(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: -origin.x, dy: -origin.y) }
-                var covered = snapshot.activeRegions().map { local($0.rect.insetBy(dx: -BlurRenderer.padding, dy: -BlurRenderer.padding)) }
-                covered += snapshot.redactions.map { local($0.rect) }
-                covered += snapshot.privacyStrokes.flatMap { $0.coverRects.map(local) }
+                let covered = snapshot.coveredRectsRelativeToCrop()
                 return TextExtraction.copyable(words: found, redactions: covered, mode: mode)
             }.value
             guard !Task.isCancelled, currentRevision == revision else { return }
             if let result {
                 words = result
                 textLoad = result.isEmpty ? .empty : .ready
+                if pendingCopyAll { pendingCopyAll = false; copyText(all: true) }
             } else {
                 textLoad = .failed
+                pendingCopyAll = false
             }
         }
     }
@@ -325,6 +324,14 @@ final class EditorDocument: ObservableObject {
         let all = RedactionStyle.allCases
         let next = all[((all.firstIndex(of: redactStyle) ?? 0) + 1) % all.count]
         setStyle(next)
+    }
+
+    /// `⇧⌘C` dari alat mana pun: salin semua teks yang boleh disalin (membaca dulu bila perlu).
+    func copyAllText() {
+        if tool.isTextTool, textLoad == .ready || textLoad == .empty { copyText(all: true); return }
+        pendingCopyAll = true
+        show(message: "Reading text…")
+        if tool.isTextTool { wordsRevision = -1; loadWords() } else { selectTool(.text) }
     }
 
     func selectAllText() { if !words.isEmpty { textRange = 0...(words.count - 1) } }

@@ -103,3 +103,29 @@ final class TextBlurTests: XCTestCase {
         XCTAssertTrue(document.state.redactions.isEmpty, "satu langkah undo")
     }
 }
+
+final class CoveredRectsTests: XCTestCase {
+    private func region(_ id: Int, _ rect: CGRect, redacted: Bool) -> AutoRegionState {
+        AutoRegionState(id: id, region: DetectedRegion(rect: rect, category: .email, isRedacted: redacted))
+    }
+
+    /// Mode live: kotak yang di-toggle off tidak menutupi teks (boleh tersalin); yang aktif menutupinya.
+    func testToggledOffRegionIsNotCoveredButActiveOneIs() {
+        let state = EditorState(imageSize: CGSize(width: 400, height: 300), autoRegions: [
+            region(0, CGRect(x: 10, y: 10, width: 100, height: 20), redacted: true),
+            region(1, CGRect(x: 10, y: 100, width: 100, height: 20), redacted: false)])
+        let covered = state.coveredRectsRelativeToCrop()
+        XCTAssertEqual(covered.count, 1)
+        XCTAssertTrue(covered[0].contains(CGPoint(x: 50, y: 20)))
+    }
+
+    func testCoveredRectsAreRelativeToCropAndIncludeManualAndPrivacy() {
+        var state = EditorState(imageSize: CGSize(width: 400, height: 300))
+        state = state.addingRedaction(CGRect(x: 100, y: 100, width: 50, height: 20), style: .blur)!.state
+        state = state.addingPrivacyStroke([CGPoint(x: 200, y: 200), CGPoint(x: 260, y: 200)], width: 30)!.state
+        state.cropRect = CGRect(x: 50, y: 50, width: 300, height: 200)
+        let covered = state.coveredRectsRelativeToCrop()
+        XCTAssertTrue(covered.contains(CGRect(x: 50, y: 50, width: 50, height: 20)))
+        XCTAssertEqual(covered.count, 1 + state.privacyStrokes[0].coverRects.count)
+    }
+}
