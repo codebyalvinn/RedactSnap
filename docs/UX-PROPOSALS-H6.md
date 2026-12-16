@@ -1,6 +1,6 @@
 # Usulan UX H6S3
 
-Belum ada yang dikerjakan. Pilih nomornya. Tangkapan: `build/previews/<mode>/` (tidak di-commit).
+**Status 2026-12-16:** U1, U2, U5, U6 disetujui alvin dan dikerjakan. U3 dan U4 ditunda sampai setelah 1.1.0. Tangkapan: `build/previews/<mode>/` (tidak di-commit).
 
 | # | Masalah | Bukti | Usulan | Usaha | Risiko |
 |---|---|---|---|---|---|

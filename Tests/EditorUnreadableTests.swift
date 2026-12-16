@@ -21,7 +21,9 @@ final class EditorUnreadableTests: XCTestCase {
         XCTAssertTrue(model.canEdit)
         XCTAssertNil(model.image, "gambar yang belum disensor tidak ditampilkan")
         XCTAssertNil(model.dragContent)
+        model.sourceApp = "Safari"
         let handoff = try XCTUnwrap(model.handOffToEditor())
+        XCTAssertEqual(handoff.sourceApp, "Safari")
         XCTAssertTrue(handoff.isTextUnreadable)
         XCTAssertEqual(handoff.scale, 2)
         XCTAssertFalse(model.canEdit, "HUD tidak lagi memegang gambar")

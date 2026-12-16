@@ -46,7 +46,10 @@ struct FlyoutView: View {
                     .accessibilityLabel("Open at Login")
             }
             if let error = model.loginError {
-                Text(error).font(.system(size: 10)).foregroundColor(Brand.warning)
+                Label { Text(error) } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundColor(Brand.warning)
+                }
+                .font(.system(size: 10))
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
             }
             MenuRow(symbol: "trash", title: "Clear History…", isHighlighted: isSelected(.clearHistory),

@@ -360,8 +360,8 @@ Cara cek: **app** = dijalankan otomatis di app nyata (instance uji), **test** = 
 | Label VoiceOver: flyout, izin, lisensi, toast | Dibaca dari kode saja |
 | Pengumuman (hasil HUD, item terpilih, pesan editor, error lisensi) | Dibangun; terdengar atau tidaknya: alvin |
 | Reduce Transparency | ✅ semua permukaan solid (Light) |
-| Increase Contrast | ✅ biru ≥ 6,28:1, garis tepi panel lebih tegas. Teks merah dan oranye tetap < 4,5:1 |
-| Kontras ≥ 4,5:1 di mode biasa | ❌ biru merek 3,60–3,72:1; lihat U1 di `docs/UX-PROPOSALS-H6.md` |
+| Increase Contrast | ✅ biru ≥ 6,28:1, garis tepi panel lebih tegas. Teks error berwarna biasa, hanya ikonnya merah/oranye (U2) |
+| Kontras ≥ 4,5:1 di mode biasa | ✅ teks biru dan tombol `#2F6FC6`: 4,99:1 di putih, 4,83:1 di `#FBFBFD` (U1). Di atas kaca tergantung latar belakangnya |
 | Reduce Motion | Jalur kode diperiksa, hanya fade; alvin untuk cek visual |
 | Keyboard penuh dan ring fokus | Shelf, Recall, editor punya pintasan. Kotak OCR di editor tidak bisa dipilih dengan keyboard (U3). Ring fokus: alvin |
 

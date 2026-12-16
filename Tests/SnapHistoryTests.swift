@@ -61,6 +61,11 @@ final class SnapHistoryTests: XCTestCase {
         XCTAssertFalse(history.update(id: locked.entry.id, png: Data([9]), redactedCount: 5))
     }
 
+    func testReplaceWithoutEntryKeepsTheSourceApp() throws {
+        let id = try XCTUnwrap(makeHistory().replace(id: nil, png: Data([1]), redactionCount: 1, sourceApp: "Safari"))
+        XCTAssertEqual(SnapPayload.decode(try XCTUnwrap(store.load(id: id))).sourceApp, "Safari")
+    }
+
     /// Idle tanpa gambar = tanpa timer; ada gambar = satu timer sekali jalan ke kedaluwarsa terdekat.
     func testPurgeTimerExistsOnlyWhileSomethingCanExpire() throws {
         let history = makeHistory()

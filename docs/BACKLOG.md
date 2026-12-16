@@ -7,3 +7,5 @@
 - Pin to screen (EDITOR-SPEC H5S6): belum disetujui; bila disetujui, pintasan bukan `P` (dipakai pena). (2026-12-16)
 - Teks label dan nomor langkah di editor: dihapus atas permintaan alvin 2026-12-16. Jangan dibangun ulang tanpa permintaan.
 - Notarisasi + Developer ID: menunggu keputusan alvin (biaya Apple Developer Program). Setelah ada, jalankan langkah CLAUDE.md §4 untuk 1.1.x.
+- U3: pilih dan toggle kotak di editor lewat keyboard/VoiceOver (docs/UX-PROPOSALS-H6.md). (2026-12-16)
+- U4: Guide tidak menutupi shelf di layar 1440 pt. (2026-12-16)

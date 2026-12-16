@@ -55,9 +55,10 @@ struct LicenseView: View {
                     .disableAutocorrection(true)
                     .accessibilityHint("Paste the key from your purchase email")
                 if let message = model.errorMessage {
-                    Label(message, systemImage: "exclamationmark.circle.fill")
+                    Label { Text(message) } icon: {
+                        Image(systemName: "exclamationmark.circle.fill").foregroundColor(Brand.danger)
+                    }
                         .font(.callout)
-                        .foregroundColor(Brand.danger)
                         .fixedSize(horizontal: false, vertical: true)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }

@@ -10,4 +10,6 @@ struct EditorHandoff: Sendable {
     let historyEntryID: UUID?
     /// OCR gagal: belum ada yang disalin, dan editor mewajibkan minimal satu sensor manual (EDITOR-SPEC §2.3).
     var isTextUnreadable = false
+    /// App asal tangkapan, untuk entri riwayat yang baru dibuat oleh editor.
+    var sourceApp: String?
 }

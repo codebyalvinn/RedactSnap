@@ -9,7 +9,8 @@ struct EditorStatusBar: View {
         switch document.mode {
         case .live:
             let auto = document.state.autoRegions.filter(\.isRedacted).count
-            return "\(auto) auto · \(document.state.redactions.count + document.state.privacyStrokes.count) added · \(document.state.annotations.count) notes"
+            let notes = document.state.annotations.count
+            return "\(auto) auto · \(document.state.redactions.count + document.state.privacyStrokes.count) added · \(notes) \(notes == 1 ? "annotation" : "annotations")"
         case .committed:
             return "Already redacted · \(document.state.redactions.count + document.state.privacyStrokes.count) added"
         }

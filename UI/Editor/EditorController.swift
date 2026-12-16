@@ -26,9 +26,11 @@ final class EditorController: NSObject, NSWindowDelegate {
             NSSound.beep()
             return
         }
-        show(EditorDocument(source: handoff.original, mode: .live, scale: handoff.scale, regions: handoff.regions,
+        let document = EditorDocument(source: handoff.original, mode: .live, scale: handoff.scale, regions: handoff.regions,
                             historyEntryID: handoff.historyEntryID, bakedCount: 0,
-                            isTextUnreadable: handoff.isTextUnreadable))
+                            isTextUnreadable: handoff.isTextUnreadable)
+        document.sourceApp = handoff.sourceApp
+        show(document)
     }
 
     /// Dari shelf/Recall: hanya hasil tersensor yang dimuat.
@@ -190,7 +192,7 @@ final class EditorController: NSObject, NSWindowDelegate {
             }
             // Isi riwayat = isi clipboard. Entri asal yang sudah hilang membuat entri baru.
             let saved = self?.history.replace(id: document.historyEntryID, png: output.payload.png,
-                                              redactionCount: output.redactionCount)
+                                              redactionCount: output.redactionCount, sourceApp: document.sourceApp)
             if let saved { document.adopt(historyEntryID: saved) }
             if saved == nil, self?.history.retention != .off {
                 // Clipboard sudah berisi hasil baru, tetapi riwayat tidak bisa ditulis: beri tahu, baru tutup.

@@ -15,6 +15,8 @@ final class EditorDocument: ObservableObject {
     let bakedCount: Int
     /// OCR gagal saat capture: wajib ada sensor manual sebelum hasilnya boleh disalin.
     let isTextUnreadable: Bool
+    /// App asal (mode `live`); dipakai bila Done membuat entri riwayat baru.
+    var sourceApp: String?
 
     @Published private(set) var state: EditorState
     @Published private(set) var canUndo = false

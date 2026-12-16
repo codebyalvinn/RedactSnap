@@ -189,6 +189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let model = HUDModel(result: result, write: { PasteboardWriter.write($0) })
             let snapID = history.add(png: result.payload.png, redactedCount: result.redactedCount, sourceApp: sourceApp)
             model.historyEntryID = snapID
+            model.sourceApp = sourceApp
             if let snapID {
                 // Toggle di HUD ikut memperbarui gambar di Snap Clipboard.
                 model.onCommit = { [weak history] payload, outcome in
@@ -200,7 +201,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard current == generation else { return }
             logger.error("redaction failed: text unreadable")
             if let captured {
-                hud.show(HUDModel(unreadable: captured, scale: request.scale))
+                let model = HUDModel(unreadable: captured, scale: request.scale)
+                model.sourceApp = sourceApp
+                hud.show(model)
             } else {
                 showStatus(.unreadable)
             }

@@ -29,6 +29,8 @@ final class HUDModel: ObservableObject {
     private(set) var renderTask: Task<Void, Never>?
     /// Entri riwayat milik gambar ini (dipasang AppDelegate), supaya editor menimpa entri yang sama.
     var historyEntryID: UUID?
+    /// App asal tangkapan (dipasang AppDelegate).
+    var sourceApp: String?
 
     /// Edit tersedia bila gambar asli masih ada, tidak sedang merender toggle, dan cukup kecil.
     var canEdit: Bool {
@@ -44,7 +46,7 @@ final class HUDModel: ObservableObject {
     func handOffToEditor() -> EditorHandoff? {
         guard canEdit, let original else { return nil }
         let handoff = EditorHandoff(original: original, regions: regions, scale: scale, historyEntryID: historyEntryID,
-                                    isTextUnreadable: status == .unreadable)
+                                    isTextUnreadable: status == .unreadable, sourceApp: sourceApp)
         supersede()
         renderTask?.cancel()
         self.original = nil

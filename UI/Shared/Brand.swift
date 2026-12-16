@@ -4,11 +4,11 @@ import SwiftUI
 /// Palet yang selaras dengan landing page: latar putih lembut, satu aksen biru, hijau untuk "berhasil".
 /// Satu-satunya tempat nilai warna ditulis; file lain memakai token di sini.
 enum Brand {
-    /// Biru tombol utama di landing page; sedikit lebih terang di mode gelap agar tetap terbaca.
-    /// Increase Contrast: lebih gelap/terang supaya teks biru ≥ 4,5:1.
-    static let blue = dynamic(light: Hex.blue, dark: 0x5B9BF0, lightContrast: 0x1F5FB3, darkContrast: 0x8DBBFF)
-    /// Isian di bawah teks putih (tombol utama, alat aktif). Sama dengan `blue` kecuali saat Increase Contrast.
-    static let fill = dynamic(light: Hex.blue, dark: 0x5B9BF0, lightContrast: 0x1F5FB3, darkContrast: 0x1F5FB3)
+    /// Biru untuk teks, ikon, dan tombol: ≥ 4,5:1 di latar terang; lebih terang di mode gelap.
+    /// Increase Contrast: lebih gelap/terang lagi.
+    static let blue = dynamic(light: Hex.deepBlue, dark: 0x5B9BF0, lightContrast: 0x1F5FB3, darkContrast: 0x8DBBFF)
+    /// Isian di bawah teks putih (tombol utama, alat aktif), ≥ 4,5:1 di kedua mode.
+    static let fill = dynamic(light: Hex.deepBlue, dark: Hex.deepBlue, lightContrast: 0x1F5FB3, darkContrast: 0x1F5FB3)
     /// Biru muda untuk latar lembut dan ikon.
     static let lightBlue = dynamic(light: 0xC5D7F1, dark: 0x3A5E91)
     static let green = Color(nsColor: NSColor(hex: Hex.green))
@@ -26,6 +26,7 @@ enum Brand {
     /// Nilai mentah yang juga dipakai sebagai isi gambar (anotasi, Solid Bar), jadi tidak ikut Light/Dark.
     enum Hex {
         static let blue: UInt32 = 0x3C85E2
+        static let deepBlue: UInt32 = 0x2F6FC6
         static let green: UInt32 = 0x74CB79
         static let red: UInt32 = 0xE5484D
         static let yellow: UInt32 = 0xF5C518

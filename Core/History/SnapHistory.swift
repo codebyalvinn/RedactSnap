@@ -131,11 +131,11 @@ final class SnapHistory: ObservableObject {
     /// Hasil Editor (Done): menimpa entri yang sama dan mempertahankan epoch + nama app. Bila entri
     /// sudah hilang (kedaluwarsa/dihapus), menambah entri baru bila retensi mengizinkan.
     @discardableResult
-    func replace(id: UUID?, png: Data, redactionCount: Int) -> UUID? {
+    func replace(id: UUID?, png: Data, redactionCount: Int, sourceApp: String? = nil) -> UUID? {
         if let id, all.contains(where: { $0.id == id }), !trashed.contains(id) {
             return update(id: id, png: png, redactedCount: redactionCount) ? id : nil
         }
-        return add(png: png, redactedCount: redactionCount, sourceApp: nil)
+        return add(png: png, redactedCount: redactionCount, sourceApp: sourceApp)
     }
 
     // MARK: Menghapus, undo, redo
