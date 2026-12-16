@@ -20,6 +20,7 @@ struct EditorView: View {
             }
             .background(isFlashing ? Brand.blue.opacity(0.25) : Color.clear)
             EditorOptionsBar(document: document)
+            if document.isTextUnreadable { EditorUnreadableBanner() }
             Divider().opacity(0.5)
             EditorCanvas(document: document)
                 .overlay(alignment: .topTrailing) {
@@ -36,7 +37,7 @@ struct EditorView: View {
                     }
                 }
                 .accessibilityElement()
-                .accessibilityLabel(canvasDescription)
+                .accessibilityLabel(document.canvasDescription)
                 .accessibilityAddTraits(.isImage)
             Divider().opacity(0.5)
             EditorStatusBar(document: document)
@@ -44,20 +45,16 @@ struct EditorView: View {
         .background(GlassBackdrop())
         .ignoresSafeArea()
         .onChange(of: document.flashCount) { _ in flash() }
-    }
-
-    private var canvasDescription: String {
-        let total = document.state.activeRedactionCount + (document.mode == .committed ? document.bakedCount : 0)
-        return "Screenshot, \(total) areas redacted"
+        .onChange(of: document.selection) { if let item = $0 { Announcer.announce("\(document.describe(item)) selected") } }
+        .onChange(of: document.message) { if let text = $0 { Announcer.announce(text) } }
     }
 
     private func requestCancel() {
         if document.hasChanges { document.isConfirmingDiscard = true } else { onCancel() }
     }
 
-    /// Header berkedip bila snap lain diminta dibuka saat ada perubahan.
+    /// Header berkedip (pudar warna, tanpa gerak) bila snap lain diminta dibuka saat ada perubahan.
     private func flash() {
-        guard !Motion.isReduced else { return }
         withAnimation(.easeOut(duration: 0.12)) { isFlashing = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             withAnimation(.easeIn(duration: 0.25)) { isFlashing = false }

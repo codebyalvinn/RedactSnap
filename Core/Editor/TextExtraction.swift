@@ -16,12 +16,35 @@ enum TextExtraction {
     /// Kata yang boleh disalin: tidak beririsan (setelah diperluas 2 px) dengan kotak sensor mana pun
     /// dan, di mode `committed`, tidak cocok pola sensitif (sisa yang lolos dari blur lama).
     static func copyable(words: [OCRWord], redactions: [CGRect], mode: EditorSourceMode) -> [OCRWord] {
-        readingOrder(words).filter { word in
+        let ordered = readingOrder(words)
+        let sensitive = mode == .committed ? sensitiveIndices(in: ordered) : []
+        return ordered.enumerated().filter { index, word in
             let box = word.rect.insetBy(dx: -padding, dy: -padding)
             if redactions.contains(where: { $0.intersects(box) }) { return false }
-            if mode == .committed, !SensitivePatterns.matches(in: word.text).isEmpty { return false }
-            return true
+            return !sensitive.contains(index)
+        }.map(\.element)
+    }
+
+    /// Kata yang menjadi bagian temuan, diperiksa per kata dan per baris utuh: kartu atau telepon
+    /// berspasi terpecah menjadi beberapa kata yang masing-masing tampak aman.
+    private static func sensitiveIndices(in words: [OCRWord]) -> Set<Int> {
+        var found = Set(words.indices.filter { !SensitivePatterns.matches(in: words[$0].text).isEmpty })
+        for (_, indices) in Dictionary(grouping: words.indices, by: { words[$0].line }) {
+            var text = ""
+            var spans: [(index: Int, start: Int, end: Int)] = []
+            for index in indices.sorted() {
+                if !text.isEmpty { text += " " }
+                let start = text.count
+                text += words[index].text
+                spans.append((index, start, text.count))
+            }
+            for match in SensitivePatterns.matches(in: text) {
+                let start = text.distance(from: text.startIndex, to: match.range.lowerBound)
+                let end = text.distance(from: text.startIndex, to: match.range.upperBound)
+                spans.filter { $0.start < end && $0.end > start }.forEach { found.insert($0.index) }
+            }
         }
+        return found
     }
 
     /// Satu baris per baris OCR, kata dipisah satu spasi.

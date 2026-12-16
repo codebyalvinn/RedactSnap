@@ -63,7 +63,12 @@ final class RecallController {
             context.duration = Motion.duration(0.18)
             panel.animator().alphaValue = 1
             panel.animator().setFrame(target, display: true)
-        } completionHandler: { panel.invalidateShadow() }
+        } completionHandler: { [weak self] in
+            panel.invalidateShadow()
+            // Gambar yang selesai dimuat selama animasi: ukurannya tadi ditimpa oleh target animasi.
+            MainActor.assumeIsolated { self?.resizeToFit() }
+        }
+        anchor = CGPoint(x: target.maxX, y: target.minY)
         self.panel = panel
         model.load()
         // Ukuran mengikuti gambar yang selesai dimuat.
@@ -79,15 +84,16 @@ final class RecallController {
     }
 
     private var sizeObserver: AnyCancellable?
+    /// Pojok kanan-bawah tempat Recall menempel.
+    private var anchor = CGPoint.zero
 
     private func resizeToFit() {
         guard let panel, let hosting = panel.contentView, !isCollapsed else { return }
+        hosting.layoutSubtreeIfNeeded()
         let size = hosting.fittingSize
         guard abs(size.width - panel.frame.width) > 0.5 || abs(size.height - panel.frame.height) > 0.5 else { return }
-        var frame = panel.frame
-        frame.origin.x = frame.maxX - size.width
-        frame.size = size
-        panel.setFrame(frame, display: true, animate: false)
+        panel.setFrame(HUDLayout.anchoredFrame(size: size, anchor: anchor, area: panel.screen?.visibleFrame),
+                       display: true, animate: false)
         panel.invalidateShadow()
     }
 

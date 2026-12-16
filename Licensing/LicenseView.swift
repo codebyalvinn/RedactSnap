@@ -19,6 +19,7 @@ struct LicenseView: View {
         .background(GlassBackdrop())
         .animation(Motion.spring, value: model.isActivated)
         .animation(Motion.spring, value: model.errorMessage)
+        .onChange(of: model.errorMessage) { if let message = $0 { Announcer.announce(message) } }
     }
 
     private var activated: some View {
@@ -52,10 +53,11 @@ struct LicenseView: View {
                 TextField("License key", text: $model.key)
                     .textFieldStyle(.roundedBorder)
                     .disableAutocorrection(true)
+                    .accessibilityHint("Paste the key from your purchase email")
                 if let message = model.errorMessage {
                     Label(message, systemImage: "exclamationmark.circle.fill")
                         .font(.callout)
-                        .foregroundColor(.red)
+                        .foregroundColor(Brand.danger)
                         .fixedSize(horizontal: false, vertical: true)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }

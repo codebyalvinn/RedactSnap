@@ -45,7 +45,7 @@ struct EditorStatusBar: View {
                 .padding(.horizontal, 6)
                 .disabled(document.zoom <= 1.0001)
                 .help("Fit to window (⌘0)")
-                .accessibilityLabel("Fit to window")
+                .accessibilityLabel("Fit to window, ⌘0")
         }
     }
 
@@ -55,6 +55,6 @@ struct EditorStatusBar: View {
         }
         .buttonStyle(.plain)
         .help("\(name) (\(hint))")
-        .accessibilityLabel(name)
+        .accessibilityLabel("\(name), \(hint)")
     }
 }

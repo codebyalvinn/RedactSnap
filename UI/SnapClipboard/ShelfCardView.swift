@@ -64,7 +64,11 @@ struct ShelfCardView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityHint("Copies this image to the clipboard")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        // Tombol hover tidak terlihat oleh VoiceOver: aksinya dipasang di kartu.
+        .accessibilityAction { model.copy(entry.id) }
+        .accessibilityAction(named: "Edit") { if canEdit { model.edit(entry.id) } }
+        .accessibilityAction(named: "Delete") { model.delete(entry.id) }
     }
 
     /// Kabur progresif: salinan kabur di atas kartu, makin kuat ke sisi luar (tajam di sisi dalam),
@@ -164,7 +168,7 @@ struct ShelfCardView: View {
 
     private var dotColor: Color {
         if isCopied { return Brand.green }
-        return entry.redactedCount == 0 ? Color.gray : Color(nsColor: .systemRed)
+        return entry.redactedCount == 0 ? Brand.neutral : Brand.danger
     }
 
     /// Gambar terlalu besar untuk editor: tombol Edit nonaktif dengan tooltip.

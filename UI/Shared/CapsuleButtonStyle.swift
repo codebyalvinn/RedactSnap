@@ -39,7 +39,7 @@ struct CapsuleButtonStyle: ButtonStyle {
         @ViewBuilder
         private var background: some View {
             if isPrimary {
-                Brand.blue.opacity(isHovered ? 0.88 : 1)
+                Brand.fill.opacity(isHovered ? 0.88 : 1)
             } else {
                 Brand.blue.opacity(isHovered ? 0.1 : 0)
             }

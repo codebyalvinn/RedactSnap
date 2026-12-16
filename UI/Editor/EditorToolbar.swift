@@ -13,7 +13,7 @@ struct EditorToolbar: View {
             toolButton(.select, symbol: "cursorarrow", name: "Select", key: "V", short: "Select")
             toolButton(.crop, symbol: "crop", name: "Crop", key: "C", short: "Crop")
             divider
-            toolButton(.box, symbol: "rectangle.dashed", name: "Redact box (Blur, Pixelate, Solid Bar)", key: "B", short: "Redact box", hintKey: "B  ·  ⇧B style")
+            toolButton(.box, symbol: "rectangle.dashed", name: "Redact box, \(document.redactStyle.title) style", key: "B", short: "Redact box", hintKey: "B  ·  ⇧B style")
             toolButton(.privacy, symbol: "eye.slash", name: "Privacy pen (blur)", key: "X", short: "Privacy pen")
             toolButton(.textBlur, symbol: textBlurSymbol, name: "Redact text (select words to hide)", key: "S", short: "Redact text")
             divider
@@ -31,12 +31,13 @@ struct EditorToolbar: View {
             Button("Cancel", action: onCancel)
                 .buttonStyle(CapsuleButtonStyle())
                 .trackToolbarHover { hover("Cancel", "Esc", $0) }
-                .accessibilityLabel("Cancel")
+                .accessibilityLabel("Cancel, Escape")
             Button("Done", action: onDone)
                 .buttonStyle(CapsuleButtonStyle(isPrimary: true))
                 .trackToolbarHover { hover("Done", "↩", $0) }
                 .disabled(document.isSaving || !document.canFinish)
-                .accessibilityLabel("Done, copy and save")
+                .accessibilityLabel("Done, copy and save, Return")
+                .accessibilityHint(document.canFinish ? "" : "Add blur first")
         }
         .font(.system(size: 13))
         .padding(.horizontal, 12)
@@ -71,9 +72,11 @@ struct EditorToolbar: View {
                 .font(.system(size: 14, weight: .medium))
                 .foregroundColor(isActive ? .white : .primary)
                 .frame(width: 28, height: 28)
-                .background(Capsule().fill(isActive ? Brand.blue : Color.clear))
+                .background(Capsule().fill(isActive ? Brand.fill : Color.clear))
         }
         .buttonStyle(.plain)
+        .disabled(tool == .text && !document.canCopyText)
+        .opacity(tool == .text && !document.canCopyText ? 0.35 : 1)
         .trackToolbarHover { hover(short, hintKey ?? key, $0) }
         .help("\(name) (\(key))")
         .accessibilityLabel("\(name), \(key)")
@@ -92,6 +95,6 @@ struct EditorToolbar: View {
         .trackToolbarHover { hover(hint, key, $0) }
         .disabled(!enabled)
         .help("\(name) (\(key))")
-        .accessibilityLabel(name)
+        .accessibilityLabel("\(name), \(key)")
     }
 }

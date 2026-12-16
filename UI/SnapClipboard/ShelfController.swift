@@ -71,9 +71,14 @@ final class ShelfController: NSObject {
     func toggle() { isShown ? hide() : show() }
 
     #if DEBUG
-    func openFlyoutForPreview() {
+    func openFlyoutForPreview(withGuide: Bool = false) {
         menuLogic.click()
         updateFlyout(immediately: true)
+        guard withGuide else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.guideLogic.click()
+            self?.updateGuide(immediately: true)
+        }
     }
     #endif
 

@@ -5,6 +5,10 @@ import Foundation
 enum RedactionPipeline {
     static func redact(_ image: CGImage, scale: CGFloat, timeout: TimeInterval = 3) async throws -> RedactionResult {
         let regions: [DetectedRegion]
+        #if DEBUG
+        // Uji jalur OCR gagal di app nyata.
+        if ProcessInfo.processInfo.environment["RS_FAIL_OCR"] != nil { throw RedactionError.unreadable }
+        #endif
         do {
             regions = try await TextRecognizer.recognize(in: image, timeout: timeout)
         } catch {

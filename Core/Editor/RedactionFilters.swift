@@ -2,7 +2,7 @@ import CoreImage
 
 /// Gaya sensor manual selain Blur: Pixelate dan Solid Bar. Koordinat piksel `CGImage`, origin kiri-atas.
 enum RedactionFilters {
-    static let solidBarRGB: (r: CGFloat, g: CGFloat, b: CGFloat) = (0x26 / 255, 0x26 / 255, 0x29 / 255)
+    static let solidBarRGB = Brand.Hex.rgb(Brand.Hex.ink)
 
     /// Ukuran blok = min(sisi pendek / 3, 64), minimal 16 px. Blok kecil bisa ditebak ulang.
     static func pixelBlock(for rect: CGRect) -> CGFloat {

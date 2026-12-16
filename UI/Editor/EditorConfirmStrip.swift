@@ -8,7 +8,7 @@ struct EditorConfirmStrip: View {
     var body: some View {
         HStack(spacing: 10) {
             Spacer().frame(width: 72)
-            Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange).accessibilityHidden(true)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundColor(Brand.warning).accessibilityHidden(true)
             Text("Discard edits?").font(.system(size: 13, weight: .semibold))
             Spacer()
             Button("Keep Editing", action: onKeepEditing)

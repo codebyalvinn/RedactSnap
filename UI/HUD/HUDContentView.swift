@@ -36,6 +36,9 @@ struct HUDContentView: View {
         .background(HUDBackground(isWarning: model.status.isWarning))
         .animation(Motion.isReduced ? nil : HUDPresenter.morph, value: model.isExpanded)
         .onChange(of: model.copyCount) { _ in pop() }
+        // HUD tidak pernah mengambil fokus, jadi hasilnya diumumkan.
+        .onAppear { Announcer.announce(model.status.title) }
+        .onChange(of: model.status) { Announcer.announce($0.title) }
     }
 
     private var header: some View {
@@ -49,11 +52,13 @@ struct HUDContentView: View {
                 .minimumScaleFactor(0.85)
                 .id(model.status.title)
                 .transition(.opacity)
-            Spacer(minLength: 4)
-            if model.image != nil {
-                HUDEditButton(isEnabled: model.canEdit, action: onEdit)
+            Spacer(minLength: 0)
+            HStack(spacing: 2) {
+                if model.image != nil || model.canEdit {
+                    HUDEditButton(isEnabled: model.canEdit, action: onEdit)
+                }
+                HUDCloseButton(action: onClose)
             }
-            HUDCloseButton(action: onClose)
         }
         .padding(.horizontal, 4)
         .frame(height: HUDLayout.headerHeight)
@@ -83,7 +88,7 @@ struct HUDContentView: View {
         } else {
             Image(systemName: model.status.isWarning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                 .font(.system(size: 14))
-                .foregroundColor(model.status.isWarning ? .orange : Brand.green)
+                .foregroundColor(model.status.isWarning ? Brand.warning : Brand.green)
                 .accessibilityHidden(true)
         }
     }

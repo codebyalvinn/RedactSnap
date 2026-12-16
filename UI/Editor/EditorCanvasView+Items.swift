@@ -45,7 +45,7 @@ extension EditorCanvasView {
                 .offsetBy(dx: -display.minX, dy: -display.minY)
             draftLayer.path = CGPath(rect: r, transform: nil)
             let solid = document.redactStyle == .solidBar
-            draftLayer.fillColor = (solid ? NSColor(red: 0x26 / 255, green: 0x26 / 255, blue: 0x29 / 255, alpha: 0.9)
+            draftLayer.fillColor = (solid ? NSBrand.ink.withAlphaComponent(0.9)
                                           : NSColor.white.withAlphaComponent(0.3)).cgColor
             draftLayer.strokeColor = NSColor.white.cgColor
             draftLayer.lineWidth = 1.5

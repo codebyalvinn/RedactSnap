@@ -97,8 +97,8 @@ final class StatusItemController: NSObject {
         }
     }
 
-    func openFlyoutForPreview() {
-        shelfController?.openFlyoutForPreview()
+    func openFlyoutForPreview(withGuide: Bool = false) {
+        shelfController?.openFlyoutForPreview(withGuide: withGuide)
     }
     #endif
 
@@ -156,7 +156,7 @@ final class StatusItemController: NSObject {
     private func installPermissionDot() {
         guard let button = statusItem.button else { return }
         permissionDot.wantsLayer = true
-        permissionDot.layer?.backgroundColor = NSColor.systemYellow.cgColor
+        permissionDot.layer?.backgroundColor = NSBrand.permissionDot.cgColor
         permissionDot.layer?.cornerRadius = 3
         permissionDot.isHidden = true
         permissionDot.translatesAutoresizingMaskIntoConstraints = false

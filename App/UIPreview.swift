@@ -9,6 +9,8 @@ enum UIPreview {
     private static var window: AnyObject?
     private static var recallPreview: RecallController?
     private static var editorPreview: EditorController?
+    private static let hudPreview = HUDPresenter()
+    private static let toastPreview = LaunchToastController()
 
     private final class PreviewLoginItem: LoginItemControlling {
         var isEnabled = false
@@ -29,7 +31,9 @@ enum UIPreview {
         guard let name = environment["RS_PREVIEW"] else { return false }
         if name.hasPrefix("editor") {
             showEditor(name)
-        } else if name == "menu-trial" || name.hasPrefix("shelf") || name == "recall" {
+        } else if name.hasPrefix("hud") {
+            showHUD(name)
+        } else if name == "toast" || name == "menu-trial" || name.hasPrefix("shelf") || name == "recall" {
             showTrialMenu()
         } else if name.hasPrefix("permission") {
             showPermission(name)
@@ -52,6 +56,12 @@ enum UIPreview {
         window = controller
         let name = ProcessInfo.processInfo.environment["RS_PREVIEW"] ?? ""
         if environmentHasSamples && name != "shelf-empty" { Self.fill(history) }
+        if name == "toast" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                toastPreview.show(model: controller.openAtLoginModel, statusItem: controller.iconFrame, defaults: defaults)
+            }
+            return
+        }
         if name == "recall" {
             recallPreview = RecallController(history: history)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { recallPreview?.show() }
@@ -59,8 +69,28 @@ enum UIPreview {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             controller.showShelfForPreview()
-            if name == "shelf-menu" { controller.openFlyoutForPreview() }
+            guard name == "shelf-menu" || name == "shelf-guide" else { return }
+            // Setelah shelf selesai terbuka; sebelum itu jendelanya masih diparkir di tepi bawah layar.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                controller.openFlyoutForPreview(withGuide: name == "shelf-guide")
+            }
         }
+    }
+
+    /// `hud`, `hud-expanded`, `hud-clean`, `hud-unreadable`, `hud-preparing`.
+    private static func showHUD(_ name: String) {
+        guard let image = UIPreviewSample.textImage() else { return }
+        let model: HUDModel
+        switch name {
+        case "hud-unreadable": model = HUDModel(unreadable: image, scale: 2)
+        case "hud-preparing": model = HUDModel(status: .preparing)
+        default:
+            let regions = name == "hud-clean" ? [] : UIPreviewSample.regions
+            guard let result = try? RedactionPipeline.compose(image, regions: regions, scale: 2) else { return }
+            model = HUDModel(result: result, write: { _ in true })
+            model.isExpanded = name == "hud-expanded"
+        }
+        hudPreview.show(model)
     }
 
     /// `editor-live` (kotak OCR contoh + gambar asli sintetis) dan `editor-committed` (dari riwayat contoh).
@@ -70,16 +100,13 @@ enum UIPreview {
         history.start()
         let controller = EditorController(history: history)
         editorPreview = controller
-        if name == "editor-live" {
-            guard let png = samplePNG(seed: 3), let source = CGImageSourceCreateWithData(png as CFData, nil),
-                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return }
-            let regions = [
-                DetectedRegion(rect: CGRect(x: 24, y: 24, width: 150, height: 12), category: .email, isRedacted: true),
-                DetectedRegion(rect: CGRect(x: 24, y: 80, width: 200, height: 12), category: .apiKey, isRedacted: true),
-                DetectedRegion(rect: CGRect(x: 24, y: 136, width: 120, height: 12), category: nil, isRedacted: false)
-            ]
-            controller.open(live: EditorHandoff(original: image, regions: regions, scale: 2, historyEntryID: nil))
+        if name == "editor-live" || name == "editor-unreadable" {
+            guard let image = UIPreviewSample.textImage() else { return }
+            let unreadable = name == "editor-unreadable"
+            controller.open(live: EditorHandoff(original: image, regions: unreadable ? [] : UIPreviewSample.regions, scale: 2,
+                                                historyEntryID: nil, isTextUnreadable: unreadable))
             if ProcessInfo.processInfo.environment["RS_PREVIEW_ANNOTATE"] != nil { controller.seedForPreview() }
+            if let key = ProcessInfo.processInfo.environment["RS_PREVIEW_KEY"] { controller.pressForPreview(key) }
         } else if let png = samplePNG(seed: 1), let id = history.add(png: png, redactedCount: 2, sourceApp: "Notes") {
             controller.open(committed: id)
         }
@@ -109,7 +136,7 @@ enum UIPreview {
             context.setFillColor(NSColor(white: 0.8, alpha: 1).cgColor)
             context.fill(CGRect(x: 24, y: 24 + CGFloat(row) * 28, width: CGFloat(120 + (row * 37 + seed * 29) % 150), height: 10))
         }
-        context.setFillColor(NSColor(hex: 0x3C85E2).withAlphaComponent(0.5).cgColor)
+        context.setFillColor(NSColor(hex: Brand.Hex.blue).withAlphaComponent(0.5).cgColor)
         context.fill(CGRect(x: 24, y: 150, width: 140, height: 14))
         guard let image = context.makeImage() else { return nil }
         return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])

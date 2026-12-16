@@ -32,14 +32,19 @@ final class HUDModel: ObservableObject {
 
     /// Edit tersedia bila gambar asli masih ada, tidak sedang merender toggle, dan cukup kecil.
     var canEdit: Bool {
-        guard let original, revision == committedRevision, case .done = status else { return false }
+        guard let original, revision == committedRevision else { return false }
+        switch status {
+        case .done, .unreadable: break
+        case .preparing, .failed: return false
+        }
         return EditorLimits.canEdit(pixelWidth: original.width, pixelHeight: original.height)
     }
 
     /// Serah terima ke editor: gambar asli + kotak pindah (bukan disalin); HUD tidak memegangnya lagi.
     func handOffToEditor() -> EditorHandoff? {
         guard canEdit, let original else { return nil }
-        let handoff = EditorHandoff(original: original, regions: regions, scale: scale, historyEntryID: historyEntryID)
+        let handoff = EditorHandoff(original: original, regions: regions, scale: scale, historyEntryID: historyEntryID,
+                                    isTextUnreadable: status == .unreadable)
         supersede()
         renderTask?.cancel()
         self.original = nil
@@ -55,6 +60,17 @@ final class HUDModel: ObservableObject {
         self.status = status
         original = nil
         scale = 1
+        write = { _ in false }
+        regions = []
+        committedRegions = []
+    }
+
+    /// OCR gagal: gambar asli ditahan hanya agar bisa disensor manual di editor. Tidak ditampilkan,
+    /// tidak disalin, dan tidak bisa di-drag; dilepas bersama HUD.
+    init(unreadable original: CGImage, scale: CGFloat) {
+        status = .unreadable
+        self.original = original
+        self.scale = scale
         write = { _ in false }
         regions = []
         committedRegions = []

@@ -30,7 +30,7 @@ struct FlyoutView: View {
                         Button(action: model.actions.buy) {
                             Text("Buy").font(.system(size: 11, weight: .semibold)).foregroundColor(.white)
                                 .padding(.horizontal, 10).padding(.vertical, 2)
-                                .background(Capsule().fill(Brand.blue.opacity(isSelected(.buy) ? 0.8 : 1)))
+                                .background(Capsule().fill(Brand.fill.opacity(isSelected(.buy) ? 0.8 : 1)))
                         }
                         .buttonStyle(.plain)
                     }
@@ -46,7 +46,7 @@ struct FlyoutView: View {
                     .accessibilityLabel("Open at Login")
             }
             if let error = model.loginError {
-                Text(error).font(.system(size: 10)).foregroundColor(.orange)
+                Text(error).font(.system(size: 10)).foregroundColor(Brand.warning)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
             }
             MenuRow(symbol: "trash", title: "Clear History…", isHighlighted: isSelected(.clearHistory),

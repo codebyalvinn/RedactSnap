@@ -162,11 +162,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let interval = signposter.beginInterval("redaction")
         defer { signposter.endInterval("redaction", interval) }
 
+        var captured: CGImage?
         do {
             // Capture dulu, selagi layar masih seperti saat diseleksi.
             let image = try await Task.detached(priority: .userInitiated) {
                 try await ScreenCapturer.capture(request)
             }.value
+            captured = image
             if !warmUp.isFinished {
                 showStatus(.preparing)
                 await warmUp.wait()
@@ -197,7 +199,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch RedactionError.unreadable {
             guard current == generation else { return }
             logger.error("redaction failed: text unreadable")
-            showStatus(.unreadable)
+            if let captured {
+                hud.show(HUDModel(unreadable: captured, scale: request.scale))
+            } else {
+                showStatus(.unreadable)
+            }
         } catch {
             guard current == generation else { return }
             logger.error("redaction failed: \(String(describing: type(of: error)), privacy: .public)")

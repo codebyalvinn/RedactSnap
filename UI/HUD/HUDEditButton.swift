@@ -21,5 +21,6 @@ struct HUDEditButton: View {
         .onHover { isHovered = $0 }
         .help(isEnabled ? "Edit (crop, adjust blur)" : "Edit is unavailable right now")
         .accessibilityLabel("Edit")
+        .accessibilityHint("Opens the editor to crop or add blur")
     }
 }

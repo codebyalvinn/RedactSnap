@@ -5,6 +5,9 @@ struct MenuPanelBackground: View {
     static let cornerRadius: CGFloat = 16
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var isHighContrast: Bool { contrast == .increased || AccessibilityOverrides.increaseContrast }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
@@ -21,7 +24,7 @@ struct MenuPanelBackground: View {
                     .offset(x: -90, y: -120)
                     .allowsHitTesting(false)
             }
-            shape.strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5)
+            shape.strokeBorder(Color.primary.opacity(isHighContrast ? 0.6 : 0.15), lineWidth: isHighContrast ? 1 : 0.5)
         }
         .clipShape(shape)
     }

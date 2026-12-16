@@ -68,6 +68,7 @@ extension EditorDocument {
 
     /// `⇧⌘C` dari alat mana pun: salin semua teks yang boleh disalin (membaca dulu bila perlu).
     func copyAllText() {
+        guard canCopyText else { return show(message: "Text couldn't be read", for: 2) }
         if tool.isTextTool, textLoad == .ready || textLoad == .empty { copyText(all: true); return }
         pendingCopyAll = true
         show(message: "Reading text…")

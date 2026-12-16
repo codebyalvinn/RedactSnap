@@ -5,6 +5,9 @@ struct HUDBackground: View {
     let isWarning: Bool
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var isHighContrast: Bool { contrast == .increased || AccessibilityOverrides.increaseContrast }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: HUDLayout.cornerRadius, style: .circular)
@@ -14,8 +17,8 @@ struct HUDBackground: View {
             } else {
                 VisualEffectView(material: .hudWindow, cornerRadius: HUDLayout.cornerRadius)
             }
-            shape.strokeBorder(isWarning ? Color.orange : Color.primary.opacity(0.2),
-                               lineWidth: isWarning ? 2 : 0.5)
+            shape.strokeBorder(isWarning ? Brand.warning : Color.primary.opacity(isHighContrast ? 0.6 : 0.2),
+                               lineWidth: isWarning ? 2 : isHighContrast ? 1 : 0.5)
         }
     }
 }

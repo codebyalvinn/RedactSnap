@@ -12,21 +12,25 @@ extension EditorDocument {
         }
     }
 
+    /// Lebar default item terpilih. Mengikuti jenis itemnya, bukan alat aktif (marker yang dipilih
+    /// lewat alat Select tetap memakai ukuran marker).
+    private func baseWidth(of item: EditorItemID) -> CGFloat {
+        switch item {
+        case .privacy: return EditorLimits.privacyWidth(shortSide: shortSide)
+        case .redaction: return 1
+        case .annotation(let id):
+            if case .marker? = state.annotations.first(where: { $0.id == id })?.kind {
+                return EditorLimits.markerWidth(shortSide: shortSide)
+            }
+            return EditorLimits.penWidth(shortSide: shortSide)
+        }
+    }
+
     /// Pengali ukuran yang ditampilkan slider: item terpilih bila ada goresan, selain itu alat aktif.
     var sizeValue: Double {
         get {
             if let item = selection, let width = state.strokeWidth(of: item) {
-                let side = min(state.imageSize.width, state.imageSize.height)
-                let base: CGFloat
-                switch item {
-                case .privacy: base = EditorLimits.privacyWidth(shortSide: side)
-                case .annotation:
-                    if case .marker? = state.annotations.first(where: { if case .annotation(let id) = item { return $0.id == id }; return false })?.kind {
-                        base = EditorLimits.markerWidth(shortSide: side)
-                    } else { base = EditorLimits.penWidth(shortSide: side) }
-                case .redaction: base = 1
-                }
-                return Double(width / max(base, 1))
+                return Double(width / max(baseWidth(of: item), 1))
             }
             switch tool { case .privacy: return privacySize; case .marker: return markerSize; default: return penSize }
         }
@@ -34,13 +38,9 @@ extension EditorDocument {
             let value = min(max(newValue, EditorLimits.sizeRange.lowerBound), EditorLimits.sizeRange.upperBound)
             switch tool { case .privacy: privacySize = value; case .marker: markerSize = value; case .pen: penSize = value; default: break }
             if let item = selection, state.strokeWidth(of: item) != nil {
-                let side = min(state.imageSize.width, state.imageSize.height)
-                let base: CGFloat
-                switch item {
-                case .privacy: base = EditorLimits.privacyWidth(shortSide: side)
-                default: base = tool == .marker ? EditorLimits.markerWidth(shortSide: side) : EditorLimits.penWidth(shortSide: side)
-                }
-                updateDrag(state.settingStrokeWidth(item, to: base * CGFloat(value)))
+                let next = state.settingStrokeWidth(item, to: baseWidth(of: item) * CGFloat(value))
+                // Slider yang digeser lewat keyboard/VoiceOver tidak selalu membuka sesi seret.
+                if isDragging { updateDrag(next) } else { commit(next) }
             }
             objectWillChange.send()
         }

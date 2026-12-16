@@ -13,6 +13,8 @@ final class EditorDocument: ObservableObject {
     private(set) var historyEntryID: UUID?
     /// Jumlah sensor yang sudah dipanggang di mode `committed` (tidak bisa dibuka lagi).
     let bakedCount: Int
+    /// OCR gagal saat capture: wajib ada sensor manual sebelum hasilnya boleh disalin.
+    let isTextUnreadable: Bool
 
     @Published private(set) var state: EditorState
     @Published private(set) var canUndo = false
@@ -142,7 +144,8 @@ final class EditorDocument: ObservableObject {
     private var messageTask: Task<Void, Never>?
 
     init(source: CGImage, mode: EditorSourceMode, scale: CGFloat, regions: [DetectedRegion],
-         historyEntryID: UUID?, bakedCount: Int) {
+         historyEntryID: UUID?, bakedCount: Int, isTextUnreadable: Bool = false) {
+        self.isTextUnreadable = isTextUnreadable
         self.source = source
         self.mode = mode
         self.scale = max(scale, 1)
@@ -171,7 +174,9 @@ final class EditorDocument: ObservableObject {
         tool == .crop ? CGRect(origin: .zero, size: state.imageSize) : state.cropRect
     }
     var resultSize: CGSize { state.cropRect.size }
-    var canFinish: Bool { true }
+    /// Done dan ⌘C. Tanpa OCR, gambar yang belum disensor sama sekali tidak boleh keluar.
+    var canFinish: Bool { !isTextUnreadable || state.activeRedactionCount > 0 }
+    var canCopyText: Bool { !isTextUnreadable }
 
     // MARK: Pratinjau
 
@@ -210,6 +215,7 @@ final class EditorDocument: ObservableObject {
 
     func selectTool(_ new: EditorTool) {
         guard new != tool else { return }
+        if new == .text, !canCopyText { return show(message: "Text couldn't be read", for: 2) }
         endDrag()
         let old = tool
         if tool == .crop { applyCrop() }
@@ -223,6 +229,8 @@ final class EditorDocument: ObservableObject {
         if new.isTextTool { loadWords() }
         if new == .picker { loadSamplingImage() } else { dropSamplingImage() }
     }
+
+    var isDragging: Bool { dragBase != nil }
 
     private var lastNudge: Date?
 
@@ -356,6 +364,7 @@ final class EditorDocument: ObservableObject {
         guard let source, !isSaving else { return nil }
         if tool == .crop { applyCrop() }
         endDrag()
+        guard canFinish else { return nil }      // sesudah crop: sensor di luar crop tidak dihitung
         isSaving = true
         defer { isSaving = false }
         let snapshot = state

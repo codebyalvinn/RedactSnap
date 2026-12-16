@@ -23,5 +23,6 @@ struct ShelfMenuButton: View {
             model.onMenuHover(inside)
         }
         .accessibilityLabel("Menu")
+        .accessibilityHint("Shows actions, license, auto-delete, and the guide")
     }
 }

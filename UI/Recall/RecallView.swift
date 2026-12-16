@@ -92,20 +92,35 @@ struct RecallView: View {
         return parts.joined(separator: " · ")
     }
 
+    /// Satu baris: judul + tombol bila muat, judul saja, atau ikon di jendela sempit (snap potret atau kecil).
     private var actions: some View {
-        HStack(spacing: 8) {
-            Button { model.copy() } label: { Label("Copy ↩", systemImage: "doc.on.doc") }
-                .buttonStyle(CapsuleButtonStyle(isPrimary: true))
-            Button(action: onEdit) { Label("Edit E", systemImage: "pencil") }
-                .buttonStyle(CapsuleButtonStyle())
-                .disabled(!canEdit)
-                .help(canEdit ? "Edit (E)" : EditorLimits.tooLargeTooltip)
-            Button { withAnimation(Motion.spring) { model.delete() } } label: { Label("Delete ⌫", systemImage: "trash") }
-                .buttonStyle(CapsuleButtonStyle())
+        ViewThatFits(in: .horizontal) {
+            actionRow(showsKeys: true).labelStyle(.titleAndIcon)
+            actionRow(showsKeys: false).labelStyle(.titleAndIcon)
+            actionRow(showsKeys: false).labelStyle(.iconOnly)
         }
-        .font(.system(size: 12))
         .padding(.top, 2)
         .padding(.bottom, 2)
+    }
+
+    private func actionRow(showsKeys: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button { model.copy() } label: { Label(showsKeys ? "Copy ↩" : "Copy", systemImage: "doc.on.doc") }
+                .buttonStyle(CapsuleButtonStyle(isPrimary: true))
+                .accessibilityLabel("Copy, Return")
+                .help("Copy (↩)")
+            Button(action: onEdit) { Label(showsKeys ? "Edit E" : "Edit", systemImage: "pencil") }
+                .buttonStyle(CapsuleButtonStyle())
+                .disabled(!canEdit)
+                .accessibilityLabel("Edit, E")
+                .help(canEdit ? "Edit (E)" : EditorLimits.tooLargeTooltip)
+            Button { withAnimation(Motion.spring) { model.delete() } } label: { Label(showsKeys ? "Delete ⌫" : "Delete", systemImage: "trash") }
+                .buttonStyle(CapsuleButtonStyle())
+                .accessibilityLabel("Delete this snap")
+                .help("Delete (⌫)")
+        }
+        .lineLimit(1)
+        .fixedSize()
     }
 
     private func arrow(_ symbol: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {

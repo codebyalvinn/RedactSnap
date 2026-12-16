@@ -43,7 +43,7 @@ struct RedactionDemo: View {
             .padding(.horizontal, 4)
             .overlay(
                 RoundedRectangle(cornerRadius: 4)
-                    .strokeBorder(Color.red, lineWidth: 1.5)
+                    .strokeBorder(Brand.danger, lineWidth: 1.5)
                     .scaleEffect(isRedacted ? 1 : 1.25)
                     .opacity(isRedacted ? 1 : 0)
             )

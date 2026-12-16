@@ -41,6 +41,26 @@ final class SnapHistoryTests: XCTestCase {
         XCTAssertTrue(store.list().isEmpty, "file harus ikut terhapus")
     }
 
+    private final class ReadOnlyStore: SnapStoring, @unchecked Sendable {
+        let entry = SnapEntry(id: UUID(), createdAt: Date(timeIntervalSince1970: 1_000_000), redactedCount: 1)
+        func save(_ entry: SnapEntry, payload: Data) -> Bool { false }
+        func list() -> [SnapEntry] { [entry] }
+        func load(id: UUID) -> Data? { nil }
+        func delete(id: UUID) {}
+        func deleteAll() {}
+    }
+
+    /// Mis. kunci Keychain hilang: pemanggil harus tahu, dan entri lama tidak diklaim berubah.
+    func testFailedOverwriteIsReported() {
+        let locked = ReadOnlyStore()
+        let history = SnapHistory(store: locked, defaults: defaults, now: { self.clock })
+        history.start()
+        defer { history.terminate() }
+        XCTAssertNil(history.replace(id: locked.entry.id, png: Data([9]), redactionCount: 5))
+        XCTAssertEqual(history.entries.first?.redactedCount, 1)
+        XCTAssertFalse(history.update(id: locked.entry.id, png: Data([9]), redactedCount: 5))
+    }
+
     /// Idle tanpa gambar = tanpa timer; ada gambar = satu timer sekali jalan ke kedaluwarsa terdekat.
     func testPurgeTimerExistsOnlyWhileSomethingCanExpire() throws {
         let history = makeHistory()

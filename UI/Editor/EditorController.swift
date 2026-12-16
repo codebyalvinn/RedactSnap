@@ -27,7 +27,8 @@ final class EditorController: NSObject, NSWindowDelegate {
             return
         }
         show(EditorDocument(source: handoff.original, mode: .live, scale: handoff.scale, regions: handoff.regions,
-                            historyEntryID: handoff.historyEntryID, bakedCount: 0))
+                            historyEntryID: handoff.historyEntryID, bakedCount: 0,
+                            isTextUnreadable: handoff.isTextUnreadable))
     }
 
     /// Dari shelf/Recall: hanya hasil tersensor yang dimuat.
@@ -68,6 +69,13 @@ final class EditorController: NSObject, NSWindowDelegate {
     }
 
     func seedForPreview() { document?.seedAnnotationsForPreview() }
+
+    #if DEBUG
+    /// Pintasan satu huruf, mis. `B`, untuk tangkapan layar tiap alat.
+    func pressForPreview(_ key: String) {
+        if let command = EditorShortcuts.plain(keyCode: 0xFFFF, characters: key, shift: false) { _ = perform(command) }
+    }
+    #endif
 
     private func show(_ document: EditorDocument) {
         self.document = document
@@ -173,7 +181,7 @@ final class EditorController: NSObject, NSWindowDelegate {
         guard let document, !document.isSaving else { return }
         Task { [weak self] in
             guard let output = await document.renderFinal() else {
-                document.show(message: "Couldn't render the image", for: 2.5)
+                document.show(message: document.canFinish ? "Couldn't render the image" : "Add blur before copying", for: 2.5)
                 return
             }
             guard PasteboardWriter.write(output.payload) else {
@@ -184,6 +192,14 @@ final class EditorController: NSObject, NSWindowDelegate {
             let saved = self?.history.replace(id: document.historyEntryID, png: output.payload.png,
                                               redactionCount: output.redactionCount)
             if let saved { document.adopt(historyEntryID: saved) }
+            if saved == nil, self?.history.retention != .off {
+                // Clipboard sudah berisi hasil baru, tetapi riwayat tidak bisa ditulis: beri tahu, baru tutup.
+                document.show(message: "Copied, but couldn't save to history", for: 2)
+                guard closeAfter else { return }
+                let revision = document.revision
+                try? await Task.sleep(nanoseconds: 1_600_000_000)
+                guard let self, self.document === document, document.revision == revision else { return }
+            }
             if closeAfter { self?.close() } else { document.show(message: "Copied ✓") }
         }
     }

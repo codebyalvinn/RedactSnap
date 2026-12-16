@@ -77,13 +77,13 @@ final class EditorCanvasView: NSView {
         draftLayer.lineCap = .round
         draftLayer.lineJoin = .round
         selectionLayer.fillColor = nil
-        selectionLayer.strokeColor = NSColor(red: 0x3C / 255, green: 0x85 / 255, blue: 0xE2 / 255, alpha: 1).cgColor
+        selectionLayer.strokeColor = NSBrand.canvasAccent.cgColor
         selectionLayer.lineWidth = 1.5
         selectionLayer.lineDashPattern = [5, 3]
-        wordsLayer.fillColor = NSColor(red: 0x3C / 255, green: 0x85 / 255, blue: 0xE2 / 255, alpha: 0.10).cgColor
-        wordsLayer.strokeColor = NSColor(red: 0x3C / 255, green: 0x85 / 255, blue: 0xE2 / 255, alpha: 0.35).cgColor
+        wordsLayer.fillColor = NSBrand.canvasAccent.withAlphaComponent(0.10).cgColor
+        wordsLayer.strokeColor = NSBrand.canvasAccent.withAlphaComponent(0.35).cgColor
         wordsLayer.lineWidth = 0.5
-        pickedLayer.fillColor = NSColor(red: 0x3C / 255, green: 0x85 / 255, blue: 0xE2 / 255, alpha: 0.38).cgColor
+        pickedLayer.fillColor = NSBrand.canvasAccent.withAlphaComponent(0.38).cgColor
         [shapesLayer, wordsLayer, pickedLayer, selectionLayer, draftLayer].forEach { itemsLayer.addSublayer($0) }
         [shadowLayer, imageLayer, itemsLayer, dimLayer, cropBorder, sizeLabel].forEach { layer?.addSublayer($0) }
         loupeLayer.bounds = CGRect(x: 0, y: 0, width: 117, height: 117)   // 9 piksel × 13
@@ -169,7 +169,7 @@ final class EditorCanvasView: NSView {
             let rect = EditorGeometry.canvasRect(fromImage: region.rect, display: display, visible: visible)
             layer.isHidden = !rect.intersects(display)
             layer.path = CGPath(roundedRect: rect, cornerWidth: 3, cornerHeight: 3, transform: nil)
-            layer.strokeColor = (region.isRedacted ? NSColor.systemRed : NSColor.systemGray).cgColor
+            layer.strokeColor = (region.isRedacted ? NSBrand.danger : NSBrand.neutral).cgColor
             layer.lineWidth = hoveredRegion == region.id ? 2.5 : 1.5
             layer.lineDashPattern = region.isRedacted ? nil : [4, 3]
         }

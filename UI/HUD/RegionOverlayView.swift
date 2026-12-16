@@ -14,9 +14,9 @@ struct RegionOverlayView: View {
         ZStack(alignment: .topLeading) {
             Color.clear
             RegionOutlines(rects: rects { $0.isRedacted }, lineWidth: 1.5)
-                .stroke(Color.red, lineWidth: 1.5)
+                .stroke(Brand.danger, lineWidth: 1.5)
             RegionOutlines(rects: rects { !$0.isRedacted && $0.category != nil }, lineWidth: 1)
-                .stroke(Color.gray, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                .stroke(Brand.neutral, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
             if let hovered, regions.indices.contains(hovered) {
                 let rect = viewRect(hovered)
                 highlight(regions[hovered])
@@ -32,7 +32,7 @@ struct RegionOverlayView: View {
             ZStack(alignment: .topLeading) {
                 ForEach(RegionGeometry.drawingOrder(of: regions), id: \.self) { index in
                     let hit = RegionGeometry.hitRect(for: viewRect(index))
-                    Button(regions[index].isRedacted ? "Unblur" : "Blur") { onToggle(index) }
+                    Button("\(regions[index].isRedacted ? "Unblur" : "Blur") \(regions[index].category?.title ?? "text line")") { onToggle(index) }
                         .frame(width: hit.width, height: hit.height)
                         .position(x: hit.midX, y: hit.midY)
                 }
@@ -52,11 +52,11 @@ struct RegionOverlayView: View {
     private func highlight(_ region: DetectedRegion) -> some View {
         let shape = RoundedRectangle(cornerRadius: 3)
         if region.isRedacted {
-            shape.fill(Color.red.opacity(0.18))
-                .overlay(shape.strokeBorder(Color.red, lineWidth: 2))
+            shape.fill(Brand.danger.opacity(0.18))
+                .overlay(shape.strokeBorder(Brand.danger, lineWidth: 2))
         } else {
             shape.fill(Brand.blue.opacity(0.16))
-                .overlay(shape.strokeBorder(Color.gray, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2])))
+                .overlay(shape.strokeBorder(Brand.neutral, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2])))
         }
     }
 }

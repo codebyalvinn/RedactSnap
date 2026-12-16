@@ -8,4 +8,6 @@ struct EditorHandoff: Sendable {
     let regions: [DetectedRegion]
     let scale: CGFloat
     let historyEntryID: UUID?
+    /// OCR gagal: belum ada yang disalin, dan editor mewajibkan minimal satu sensor manual (EDITOR-SPEC §2.3).
+    var isTextUnreadable = false
 }

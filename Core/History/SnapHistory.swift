@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import ImageIO
+import os
 
 /// Riwayat gambar hasil redaksi (Snap Clipboard): simpan, hapus, undo/redo, dan kedaluwarsa otomatis.
 /// Isi gambar tidak pernah ada di RAM di sini; hanya metadata. Tanpa log konten.
@@ -10,6 +11,7 @@ final class SnapHistory: ObservableObject {
         case removed([UUID])
     }
 
+    private static let logger = Logger(subsystem: "com.redactsnap.app", category: "history")
     static let maxEntries = 30
     static let maxUndoDepth = 10
 
@@ -109,15 +111,21 @@ final class SnapHistory: ObservableObject {
     }
 
     /// Hasil toggle di HUD: gambar di riwayat selalu sama dengan yang ada di clipboard.
-    func update(id: UUID, png: Data, redactedCount: Int) {
-        guard let index = all.firstIndex(where: { $0.id == id }) else { return }
+    /// `false` bila gagal ditulis (mis. kunci Keychain hilang); entri lama dibiarkan.
+    @discardableResult
+    func update(id: UUID, png: Data, redactedCount: Int) -> Bool {
+        guard let index = all.firstIndex(where: { $0.id == id }) else { return false }
         var entry = all[index]
         entry.redactedCount = redactedCount
         // Nama app sumber ikut dipertahankan.
         let sourceApp = store.load(id: id).flatMap { SnapPayload.decode($0).sourceApp }
-        guard store.save(entry, payload: SnapPayload(png: png, sourceApp: sourceApp).encoded()) else { return }
+        guard store.save(entry, payload: SnapPayload(png: png, sourceApp: sourceApp).encoded()) else {
+            Self.logger.error("history update failed")
+            return false
+        }
         all[index] = entry
         refresh()
+        return true
     }
 
     /// Hasil Editor (Done): menimpa entri yang sama dan mempertahankan epoch + nama app. Bila entri
@@ -125,8 +133,7 @@ final class SnapHistory: ObservableObject {
     @discardableResult
     func replace(id: UUID?, png: Data, redactionCount: Int) -> UUID? {
         if let id, all.contains(where: { $0.id == id }), !trashed.contains(id) {
-            update(id: id, png: png, redactedCount: redactionCount)
-            return id
+            return update(id: id, png: png, redactedCount: redactionCount) ? id : nil
         }
         return add(png: png, redactedCount: redactionCount, sourceApp: nil)
     }

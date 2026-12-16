@@ -235,6 +235,14 @@ final class EditorToolsTests: XCTestCase {
         XCTAssertEqual(TextExtraction.copyableText(words: words, redactions: [], mode: .live), "hello jane.doe@example.com")
     }
 
+    /// Kartu berspasi: tiap kelompok angka tampak aman sendiri-sendiri.
+    func testCommittedModeDropsPatternsSplitAcrossWords() {
+        let words = [word("Card", x: 0), word("4111", x: 60), word("1111", x: 120), word("1111", x: 180),
+                     word("1111", x: 240), word("ok", x: 300), word("4111", x: 0, y: 40, line: 1)]
+        XCTAssertEqual(TextExtraction.copyableText(words: words, redactions: [], mode: .committed), "Card ok\n4111")
+        XCTAssertEqual(TextExtraction.copyable(words: words, redactions: [], mode: .live).count, words.count)
+    }
+
     func testIndexAtPointFindsWord() {
         let words = [word("a", x: 0), word("b", x: 60)]
         XCTAssertEqual(TextExtraction.index(at: CGPoint(x: 70, y: 15), in: words), 1)

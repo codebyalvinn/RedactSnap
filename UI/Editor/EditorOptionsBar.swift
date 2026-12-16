@@ -68,7 +68,8 @@ struct EditorOptionsBar: View {
         } else if document.tool == .crop {
             Text("Drag the handles · Return to apply · Esc to cancel").foregroundColor(.secondary)
         } else {
-            Text("Click a box to toggle blur · drag your own items to move them").foregroundColor(.secondary)
+            Text(document.state.autoRegions.isEmpty ? "Drag your own items to move them"
+                 : "Click a box to toggle blur · drag your own items to move them").foregroundColor(.secondary)
         }
     }
 
@@ -96,7 +97,7 @@ struct EditorOptionsBar: View {
         .accessibilityLabel("Color format")
         if let color = document.hoverColor {
             RoundedRectangle(cornerRadius: 4)
-                .fill(Color(red: Double(color.r) / 255, green: Double(color.g) / 255, blue: Double(color.b) / 255))
+                .fill(Color(rgb: (CGFloat(color.r) / 255, CGFloat(color.g) / 255, CGFloat(color.b) / 255)))
                 .frame(width: 22, height: 16)
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.primary.opacity(0.3), lineWidth: 0.5))
             Text("\(color.hex)  ·  \(color.rgbText)")
@@ -143,16 +144,15 @@ struct EditorOptionsBar: View {
     private var colors: some View {
         HStack(spacing: 7) {
             ForEach(1...AnnotationPalette.count, id: \.self) { index in
-                let rgb = AnnotationPalette.rgb(index)
                 Button { document.setColor(index) } label: {
                     Circle()
-                        .fill(Color(red: rgb.r, green: rgb.g, blue: rgb.b))
+                        .fill(Color(rgb: AnnotationPalette.rgb(index)))
                         .frame(width: 16, height: 16)
                         .overlay(Circle().stroke(Color.primary.opacity(index == active ? 0.9 : 0.2), lineWidth: index == active ? 2 : 0.5))
                 }
                 .buttonStyle(.plain)
                 .help("\(AnnotationPalette.names[index - 1]) (\(index))")
-                .accessibilityLabel("\(AnnotationPalette.names[index - 1]) color")
+                .accessibilityLabel("\(AnnotationPalette.names[index - 1]) color, \(index)")
                 .accessibilityAddTraits(index == active ? .isSelected : [])
             }
         }
