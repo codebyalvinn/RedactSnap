@@ -310,7 +310,7 @@ final class EditorDocument: ObservableObject {
     /// Warna alat: marker dan sorot memakai warna sorot (kuning); alat lain warna tinta (merah).
     func color(for tool: EditorTool) -> Int { (tool == .marker || tool == .highlight) ? markerColor : penColor }
 
-    /// Panah, kotak, sorot, teks, nomor langkah; satu langkah undo.
+    /// Panah, kotak, sorot; satu langkah undo.
     @discardableResult
     func addShape(_ kind: AnnotationKind) -> Bool {
         guard let result = state.addingShape(kind, colorIndex: color(for: tool)) else {
@@ -327,10 +327,7 @@ final class EditorDocument: ObservableObject {
         let kinds: [(AnnotationKind, Int)] = [
             (.highlight(CGRect(x: w * 0.06, y: h * 0.10, width: w * 0.4, height: h * 0.07)), 3),
             (.rectangle(CGRect(x: w * 0.05, y: h * 0.38, width: w * 0.45, height: h * 0.2)), 1),
-            (.arrow(from: CGPoint(x: w * 0.8, y: h * 0.2), to: CGPoint(x: w * 0.55, y: h * 0.45)), 2),
-            (.text("Check this value", origin: CGPoint(x: w * 0.5, y: h * 0.7)), 1),
-            (.step(0, center: CGPoint(x: w * 0.1, y: h * 0.8)), 1),
-            (.step(0, center: CGPoint(x: w * 0.2, y: h * 0.8)), 4)
+            (.arrow(from: CGPoint(x: w * 0.8, y: h * 0.2), to: CGPoint(x: w * 0.55, y: h * 0.45)), 2)
         ]
         for (kind, color) in kinds { if let r = state.addingShape(kind, colorIndex: color) { commit(r.state) } }
     }

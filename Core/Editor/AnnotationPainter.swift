@@ -1,4 +1,4 @@
-import AppKit
+import CoreGraphics
 
 /// Menggambar anotasi (pena, marker) ke `CGContext`. Dipakai kanvas dan hasil akhir agar sama.
 enum AnnotationPainter {
@@ -52,28 +52,6 @@ enum AnnotationPainter {
                 context.setFillColor(AnnotationPalette.color(annotation.colorIndex, alpha: EditorLimits.markerAlpha))
                 context.fill(mapRect(rect, scale, offset, visibleHeight))
                 context.restoreGState()
-            case .text(let string, let origin):
-                let height = EditorLimits.textHeight(shortSide: shortSide)
-                let font = AnnotationMetrics.textFont(height: height)
-                let rect = AnnotationMetrics.textRect(string, origin: origin, shortSide: shortSide)
-                let r = mapRect(rect, scale, offset, visibleHeight)
-                context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.85))
-                context.addPath(CGPath(roundedRect: r, cornerWidth: r.height / 2, cornerHeight: r.height / 2, transform: nil))
-                context.fillPath()
-                let pad = AnnotationMetrics.textPadding(height: height)
-                drawLine(string, font: font, color: AnnotationPalette.color(annotation.colorIndex), in: context, scale: scale,
-                         origin: CGPoint(x: r.minX + pad.width * scale, y: r.minY + pad.height * scale))
-            case .step(let number, let center):
-                let rect = AnnotationMetrics.stepRect(center: center, shortSide: shortSide)
-                let r = mapRect(rect, scale, offset, visibleHeight)
-                context.setFillColor(AnnotationPalette.color(annotation.colorIndex))
-                context.fillEllipse(in: r)
-                let font = AnnotationMetrics.stepFont(diameter: rect.width)
-                let text = String(number)
-                let width = AnnotationMetrics.lineWidth(text, font: font) * scale
-                let lineHeight = AnnotationMetrics.lineHeight(of: font) * scale
-                drawLine(text, font: font, color: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1), in: context, scale: scale,
-                         origin: CGPoint(x: r.midX - width / 2, y: r.midY - lineHeight / 2))
             }
         }
         context.restoreGState()
@@ -86,15 +64,6 @@ enum AnnotationPainter {
     private static func mapRect(_ rect: CGRect, _ scale: CGFloat, _ offset: CGPoint, _ visibleHeight: CGFloat) -> CGRect {
         CGRect(x: (rect.minX - offset.x) * scale, y: (visibleHeight - (rect.maxY - offset.y)) * scale,
                width: rect.width * scale, height: rect.height * scale)
-    }
-
-    /// `origin` = pojok kiri-bawah kotak baris (koordinat konteks, y ke atas).
-    private static func drawLine(_ string: String, font: CTFont, color: CGColor, in context: CGContext, scale: CGFloat, origin: CGPoint) {
-        let scaled = CTFontCreateCopyWithAttributes(font, CTFontGetSize(font) * scale, nil, nil)
-        let attributes: [NSAttributedString.Key: Any] = [.font: scaled, NSAttributedString.Key(kCTForegroundColorAttributeName as String): color]
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: attributes))
-        context.textPosition = CGPoint(x: origin.x, y: origin.y + CTFontGetDescent(scaled))
-        CTLineDraw(line, context)
     }
 
     private static func stroke(_ points: [CGPoint], width: CGFloat, color: CGColor, in context: CGContext,

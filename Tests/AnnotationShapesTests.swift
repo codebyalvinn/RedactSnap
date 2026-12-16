@@ -8,10 +8,6 @@ final class AnnotationShapesTests: XCTestCase {
     func testDefaultSizesFollowImageNotZoom() {
         XCTAssertEqual(EditorLimits.lineWidth(shortSide: 1100), 5, accuracy: 0.001)
         XCTAssertEqual(EditorLimits.lineWidth(shortSide: 200), 3)
-        XCTAssertEqual(EditorLimits.textHeight(shortSide: 1100), 27.5, accuracy: 0.001)
-        XCTAssertEqual(EditorLimits.textHeight(shortSide: 100), 14)
-        XCTAssertEqual(EditorLimits.stepDiameter(shortSide: 1500), 50, accuracy: 0.001)
-        XCTAssertEqual(EditorLimits.stepDiameter(shortSide: 100), 22)
     }
 
     func testArrowSnapsTo45Degrees() {
@@ -22,27 +18,6 @@ final class AnnotationShapesTests: XCTestCase {
         XCTAssertEqual(hypot(diagonal.x, diagonal.y), hypot(100, 80), accuracy: 0.001)
         let square = AnnotationMetrics.squareRect(from: CGPoint(x: 50, y: 50), to: CGPoint(x: 10, y: 80))
         XCTAssertEqual(square, CGRect(x: 10, y: 50, width: 40, height: 40))
-    }
-
-    func testStepNumbersNeverRenumberAndUndoRestoresCounter() {
-        var s = state()
-        let a = s.addingShape(.step(0, center: CGPoint(x: 100, y: 100)), colorIndex: 1)!
-        let b = a.state.addingShape(.step(0, center: CGPoint(x: 200, y: 100)), colorIndex: 1)!
-        let removed = b.state.removing(a.item)          // hapus nomor 1
-        let c = removed.addingShape(.step(0, center: CGPoint(x: 300, y: 100)), colorIndex: 1)!
-        let numbers = c.state.annotations.compactMap { if case .step(let n, _) = $0.kind { return n }; return nil }
-        XCTAssertEqual(numbers, [2, 3], "nomor lain tidak dinomori ulang")
-        s = a.state                                      // "undo" = kembali ke state lama
-        XCTAssertEqual(s.nextStep, 2)
-    }
-
-    func testEmptyTextIsRejectedAndLongTextTruncated() {
-        let s = state()
-        XCTAssertNil(s.addingShape(.text("   ", origin: .zero), colorIndex: 1))
-        let long = String(repeating: "a", count: 300)
-        guard let result = s.addingShape(.text(long, origin: .zero), colorIndex: 1),
-              case .text(let text, _)? = result.state.annotations.first?.kind else { return XCTFail() }
-        XCTAssertEqual(text.count, EditorLimits.maxTextLength)
     }
 
     func testHitTestRespectsZOrderAndRectangleIsHollow() {
@@ -76,7 +51,7 @@ final class AnnotationShapesTests: XCTestCase {
         let source = ctx.makeImage()!
         var s = EditorState(imageSize: size)
         s = s.addingShape(.highlight(CGRect(x: 50, y: 50, width: 100, height: 60)), colorIndex: 1)!.state
-        s = s.addingShape(.step(0, center: CGPoint(x: 300, y: 200)), colorIndex: 2)!.state
+        s = s.addingShape(.rectangle(CGRect(x: 250, y: 150, width: 100, height: 100)), colorIndex: 2)!.state
         let out = try XCTUnwrap(EditorRenderer.render(source, state: s, applyCrop: true, drawsAnnotations: true))
         func pixel(_ x: Int, _ y: Int) -> [UInt8] {
             let c = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
@@ -87,7 +62,7 @@ final class AnnotationShapesTests: XCTestCase {
         XCTAssertEqual(pixel(10, 10), [255, 255, 255], "di luar anotasi tetap putih")
         let hl = pixel(100, 80)                                  // sorot merah × putih (multiply): hijau/biru turun
         XCTAssertGreaterThan(hl[0], 200); XCTAssertLessThan(hl[1], 230)
-        let disc = pixel(292, 200)                               // di tepi dalam lingkaran, jauh dari angka
-        XCTAssertLessThan(disc[0], 120); XCTAssertGreaterThan(disc[2], 180)   // biru
+        let edge = pixel(250, 200)                               // garis kotak biru
+        XCTAssertLessThan(edge[0], 120); XCTAssertGreaterThan(edge[2], 180)
     }
 }

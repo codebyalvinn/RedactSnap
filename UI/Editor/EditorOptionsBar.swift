@@ -134,8 +134,6 @@ struct EditorOptionsBar: View {
         case .arrow: return "Drag to draw · ⇧ locks 45°"
         case .rectangle: return "Drag to draw · ⇧ makes a square"
         case .highlight: return "Drag over text to highlight it"
-        case .note: return "Click, type, Return to finish"
-        case .step: return "Click to place the next number"
         default: return "Drag to draw"
         }
     }

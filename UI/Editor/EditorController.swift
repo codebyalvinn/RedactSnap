@@ -157,8 +157,6 @@ final class EditorController: NSObject, NSWindowDelegate {
         case "r": document.selectTool(.rectangle); return true
         case "a": document.selectTool(.arrow); return true
         case "h": document.selectTool(.highlight); return true
-        case "n": document.selectTool(.step); return true
-        case "w": document.selectTool(.note); return true
         case "x": document.selectTool(.privacy); return true
         case "i": document.selectTool(.picker); return true
         case "s": document.selectTool(.textBlur); return true

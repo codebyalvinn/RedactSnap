@@ -126,19 +126,10 @@ extension EditorState {
         return (next, .annotation(annotation.id))
     }
 
-    /// Panah, kotak, sorot, teks, dan nomor langkah. Nomor langkah memakai penghitung `nextStep` (tidak menomori ulang saat hapus).
+    /// Panah, kotak garis, dan sorot.
     func addingShape(_ kind: AnnotationKind, colorIndex: Int) -> (state: EditorState, item: EditorItemID)? {
         guard itemCount < EditorLimits.maxItems else { return nil }
-        var kind = kind
         var next = self
-        switch kind {
-        case .step(_, let center): kind = .step(nextStep, center: center); next.nextStep += 1
-        case .text(let string, let origin):
-            let trimmed = String(string.prefix(EditorLimits.maxTextLength)).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return nil }
-            kind = .text(trimmed, origin: origin)
-        default: break
-        }
         let annotation = Annotation(id: UUID(), kind: kind, colorIndex: colorIndex)
         next.annotations.append(annotation)
         return (next, .annotation(annotation.id))
