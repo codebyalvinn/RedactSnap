@@ -216,6 +216,7 @@ final class EditorDocument: ObservableObject {
 
     func selectTool(_ new: EditorTool) {
         guard new != tool else { return }
+        endDrag()
         let old = tool
         if tool == .crop { applyCrop() }
         tool = new
@@ -343,11 +344,11 @@ final class EditorDocument: ObservableObject {
             state = next
             renderPreview()
         } else {
-            if dragBase != nil { endDrag() }
             beginDrag()
             state = next
             renderPreview()
         }
+        hasChanges = true      // sebelum dituntaskan pun, menutup editor harus meminta konfirmasi
         lastNudge = Date()
         nudgeTask?.cancel()
         nudgeTask = Task { [weak self] in
@@ -377,7 +378,10 @@ final class EditorDocument: ObservableObject {
     }
 
     /// Seret (pindah/ubah ukuran) tanpa satu langkah undo per gerakan: satu langkah di `endDrag`.
-    func beginDrag() { dragBase = state }
+    func beginDrag() {
+        endDrag()              // geser keyboard yang belum dituntaskan = langkah undo sendiri
+        dragBase = state
+    }
 
     func updateDrag(_ next: EditorState) {
         guard dragBase != nil, next != state else { return }
@@ -385,10 +389,14 @@ final class EditorDocument: ObservableObject {
         renderPreview()
     }
 
+    /// Juga menuntaskan geser keyboard yang masih menunggu 0,5 dtk. Wajib sebelum setiap perubahan riwayat:
+    /// tanpa ini `state` bisa kembali ke keadaan lama dan sensor hilang dari hasil akhir.
     func endDrag() {
+        nudgeTask?.cancel()
+        nudgeTask = nil
         guard let base = dragBase else { return }
         dragBase = nil
-        guard state != base else { return }
+        guard state != base else { hasChanges = history.hasChanges; return }
         let final = state
         state = base           // `history.present` masih base; push lalu sinkron
         commit(final)
@@ -549,12 +557,14 @@ final class EditorDocument: ObservableObject {
             cropDraft = state.cropRect
             return
         }
+        endDrag()
         guard history.undo() else { return }
         sync()
         if tool == .crop { cropDraft = state.cropRect }
     }
 
     func redo() {
+        endDrag()
         guard history.redo() else { return }
         sync()
         if tool == .crop { cropDraft = state.cropRect }
@@ -564,6 +574,7 @@ final class EditorDocument: ObservableObject {
     func adopt(historyEntryID id: UUID?) { historyEntryID = id }
 
     private func commit(_ next: EditorState) {
+        endDrag()
         guard history.push(next) else { return }
         sync()
     }
@@ -604,6 +615,7 @@ final class EditorDocument: ObservableObject {
     func renderFinal() async -> Output? {
         guard let source, !isSaving else { return nil }
         if tool == .crop { applyCrop() }
+        endDrag()
         isSaving = true
         defer { isSaving = false }
         let snapshot = state
@@ -620,6 +632,8 @@ final class EditorDocument: ObservableObject {
 
     /// Melepas semua gambar dan keadaan. Dipanggil saat editor ditutup.
     func release() {
+        nudgeTask?.cancel()
+        dragBase = nil
         previewTask?.cancel()
         messageTask?.cancel()
         wordsTask?.cancel()
