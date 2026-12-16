@@ -105,9 +105,7 @@ final class ShelfController: NSObject {
         observeScroll(in: hosting)
         observers = [model.history.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { self?.updateScrollState(); self?.markSnapshotStale() }
-        }, model.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { self?.markSnapshotStale() }
-        }]
+        }]   // hover/seleksi sengaja tidak membuat potret basi: beda kecil, dan memicu potret ulang terus-menerus
         onVisibilityChange?(true)
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.duration(0.9)) { [weak self, weak panel] in
             guard let self, self.shelf === panel else { return }
@@ -297,7 +295,7 @@ final class ShelfController: NSObject {
         isDragging = false; isCollapsed = false; dragSnapshot = nil
         let flyoutPanel = flyout, guidePanel = guide
         flyout = nil; guide = nil
-        scrollView = nil
+        scrollView = nil; lastScrollX = 0
         if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
         scrollObserver = nil
         model.reset()
@@ -539,13 +537,20 @@ final class ShelfController: NSObject {
         }
     }
 
-    /// Isi shelf berubah: potret lama tidak dipakai lagi; potret baru diambil setelah tenang 0,3 dtk.
+    /// Isi shelf berubah: potret lama tidak dipakai lagi; potret baru diambil setelah tenang 0,45 dtk.
     private func markSnapshotStale() {
         snapshotIsFresh = false
         refreshTask?.cancel()
         guard #available(macOS 14, *), !Motion.isReduced else { return }
         refreshTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 300_000_000)
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            // Jendela masih memudar masuk / drag berlangsung: tunggu (maks ±2 dtk), jangan menyerah.
+            var waited = 0
+            while !Task.isCancelled, waited < 20,
+                  let self, let panel = self.shelf, panel.alphaValue <= 0.99 || self.isDragging || self.isCollapsed {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                waited += 1
+            }
             guard !Task.isCancelled, let self, let panel = self.shelf, panel.alphaValue > 0.99,
                   !self.isDragging, !self.isCollapsed else { return }
             let frame = panel.frame
@@ -556,10 +561,13 @@ final class ShelfController: NSObject {
         }
     }
 
+    private var lastScrollX: CGFloat = 0
+
     private func updateScrollState() {
-        markSnapshotStale()
         guard let scrollView, let document = scrollView.documentView else { return }
         let clip = scrollView.contentView.bounds
+        // Hanya geser nyata yang membuat potret basi (layout awal tidak).
+        if abs(clip.minX - lastScrollX) > 0.5 { lastScrollX = clip.minX; markSnapshotStale() }
         model.canScrollLeft = clip.minX > 4
         model.canScrollRight = clip.maxX < document.frame.width - 4
     }
