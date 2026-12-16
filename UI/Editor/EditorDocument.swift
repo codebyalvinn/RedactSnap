@@ -44,6 +44,13 @@ final class EditorDocument: ObservableObject {
     /// Petunjuk pintasan untuk tombol toolbar yang sedang di-hover (tampil di bawah tombol Done).
     struct ShortcutHint: Equatable { let name: String; let key: String }
     @Published var hoveredHint: ShortcutHint?
+
+    /// Alat aktif (atau goresan terpilih) yang memunculkan slider ukuran.
+    var showsSizeControl: Bool {
+        if tool == .pen || tool == .marker || tool == .privacy { return true }
+        if let item = selection, state.strokeWidth(of: item) != nil { return true }
+        return false
+    }
     /// Pengali ukuran per alat (slider), terhadap ukuran default yang mengikuti ukuran gambar.
     @Published var penSize = 1.0
     @Published var markerSize = 1.0

@@ -8,12 +8,6 @@ struct EditorOptionsBar: View {
         document.tool == .box || document.tool == .textBlur || { if case .redaction = document.selection { return true } else { return false } }()
     }
 
-    private var showsSize: Bool {
-        if document.tool == .pen || document.tool == .marker || document.tool == .privacy { return true }
-        if let item = document.selection, document.state.strokeWidth(of: item) != nil { return true }
-        return false
-    }
-
     private var showsColors: Bool {
         if document.tool == .pen || document.tool == .marker { return true }
         if case .annotation = document.selection { return true }
@@ -25,39 +19,24 @@ struct EditorOptionsBar: View {
             Spacer().frame(width: 72)
             content.lineLimit(1)
             Spacer(minLength: 0)
-            if showsSize { sizeSlider.fixedSize().layoutPriority(1) }
             if document.selection != nil {
                 Button("Delete") { document.deleteSelection() }
                     .buttonStyle(CapsuleButtonStyle())
                     .help("Delete selected (⌫)")
                     .accessibilityLabel("Delete selected item")
             }
-            // Slot tetap: petunjuk muncul/hilang tanpa menggeser slider atau tombol lain.
-            ZStack(alignment: .trailing) { Color.clear.frame(width: 176, height: 1); shortcutHint }
-                .frame(width: 176, alignment: .trailing)
+            if document.showsSizeControl {
+                // Slider menempel di tepi kanan; petunjuk pintasan pindah ke atas kanvas (EditorView).
+                sizeSlider.fixedSize().layoutPriority(1)
+            } else {
+                // Slot tetap: petunjuk muncul/hilang tanpa menggeser tombol lain.
+                ZStack(alignment: .trailing) { Color.clear.frame(width: 176, height: 1); ShortcutHintView(hint: document.hoveredHint) }
+                    .frame(width: 176, alignment: .trailing)
+            }
         }
         .font(.system(size: 12))
         .padding(.horizontal, 12)
         .frame(height: 34)
-    }
-
-    /// Di bawah tombol Done: nama alat dan tombol pintasannya selama kursor di atas tombol toolbar.
-    @ViewBuilder private var shortcutHint: some View {
-        if let hint = document.hoveredHint {
-            HStack(spacing: 6) {
-                Text(hint.name).foregroundColor(.secondary)
-                Text(hint.key)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.12)))
-                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.primary.opacity(0.2), lineWidth: 0.5))
-            }
-            .fixedSize()
-            .transition(.opacity)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Shortcut: \(hint.name), \(hint.key)")
-        }
     }
 
     @ViewBuilder private var content: some View {

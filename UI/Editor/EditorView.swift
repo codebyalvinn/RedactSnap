@@ -22,6 +22,19 @@ struct EditorView: View {
             EditorOptionsBar(document: document)
             Divider().opacity(0.5)
             EditorCanvas(document: document)
+                .overlay(alignment: .topTrailing) {
+                    // Saat slider tampil, petunjuk pintasan ada di sini: tepat di bawah slider, di dalam area gambar.
+                    if document.showsSizeControl, document.hoveredHint != nil {
+                        ShortcutHintView(hint: document.hoveredHint)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(.ultraThinMaterial))
+                            .overlay(Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
+                            .padding(.top, 8)
+                            .padding(.trailing, 12)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .accessibilityElement()
                 .accessibilityLabel(canvasDescription)
                 .accessibilityAddTraits(.isImage)
