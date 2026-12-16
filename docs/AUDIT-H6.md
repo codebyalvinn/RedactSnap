@@ -44,6 +44,7 @@ Test: 214, 0 gagal, 10,3 dtk. Warning kode kita: 2 (sama di Debug dan Release). 
 | P2-9 | `GuideView.swift:15-25` | Tidak ada satu pun pintasan editor | 3 |
 | P2-10 | `ShelfCardView.swift:64` | VoiceOver: tombol Edit/Copy/Delete pada kartu tersembunyi (`children: .ignore`). Deskripsi kanvas (`EditorView.swift:55`) tidak menyebut anotasi | 3 |
 | P2-11 | 10 file | Lebih dari satu tipe tingkat atas: `LoginItem`, `SnapEntry`, `SnapKeyProvider`, `SnapStore`, `PixelSampler`, `ShelfView`, `ShelfModel`, `FlyoutView`, `GuideView`, `EditorCanvasView` | 1 |
+| P2-12 | `EditorDocument+Items.swift` (`sizeValue`, setter) | Ditemukan di H6S1: mengubah ukuran marker yang dipilih lewat alat Select memakai ukuran dasar pena, sehingga marker langsung menyusut. Dibaca dari kode, belum diuji; tidak diubah karena Fase 1 tanpa perubahan perilaku | 3 |
 
 ### P3
 | ID | Temuan | Fase |
@@ -157,3 +158,6 @@ CPU idle (`top`, 1 sampel 30 dtk): 0,0%, idle wakeup 0. `leaks` setelah seluruh 
 | K4 | Gerbang RAM: apakah halaman padat ikut syarat < 50 MB? | Ya, sejak Fase 2; Fase 1 memakai beban ringan (≤ 46 MB) |
 | K5 | Pena dan marker resmi masuk scope (dulu dilarang EDITOR-SPEC §11)? | Ya |
 | K6 | Jumlah Mac per lisensi (situs: 3) = activation limit di Polar? | Cek dashboard Polar sebelum Fase 4a |
+
+## 8. Status setelah H6S1
+Selesai: P0-1, P1-4 (build berikutnya; DMG 1.0.0 lama belum diganti), P2-1, P2-2, P2-3, P2-11, P3-1, P3-2, P3-5, P3-6. Sisanya tetap di fase yang tertulis. Keputusan alvin K1–K6: sesuai rekomendasi; limit Polar 3 Mac dikonfirmasi.
