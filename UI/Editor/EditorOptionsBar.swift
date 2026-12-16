@@ -23,16 +23,18 @@ struct EditorOptionsBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Spacer().frame(width: 72)
-            content
+            content.lineLimit(1)
             Spacer(minLength: 0)
-            if showsSize { sizeSlider }
+            if showsSize { sizeSlider.fixedSize().layoutPriority(1) }
             if document.selection != nil {
                 Button("Delete") { document.deleteSelection() }
                     .buttonStyle(CapsuleButtonStyle())
                     .help("Delete selected (⌫)")
                     .accessibilityLabel("Delete selected item")
             }
-            shortcutHint
+            // Slot tetap: petunjuk muncul/hilang tanpa menggeser slider atau tombol lain.
+            ZStack(alignment: .trailing) { Color.clear.frame(width: 176, height: 1); shortcutHint }
+                .frame(width: 176, alignment: .trailing)
         }
         .font(.system(size: 12))
         .padding(.horizontal, 12)
@@ -52,7 +54,6 @@ struct EditorOptionsBar: View {
                     .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.primary.opacity(0.2), lineWidth: 0.5))
             }
             .fixedSize()
-            .layoutPriority(1)
             .transition(.opacity)
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Shortcut: \(hint.name), \(hint.key)")
