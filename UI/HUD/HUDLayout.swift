@@ -15,15 +15,23 @@ enum HUDLayout {
     static let minContentWidth: CGFloat = 200
     static let statusOnlyWidth: CGFloat = 320
 
+    /// Ukuran ringkas (seperti pratinjau screenshot bawaan macOS); membesar ke ukuran penuh saat di-hover.
+    static let compactMaxWidth: CGFloat = 220
+    static let compactLandscapeMaxHeight: CGFloat = 140
+    static let compactPortraitMaxHeight: CGFloat = 220
+
     /// Skala aspect-fit (piksel → pt); gambar kecil tidak diperbesar.
-    static func factor(pixels: CGSize, availableHeight: CGFloat) -> CGFloat {
+    static func factor(pixels: CGSize, availableHeight: CGFloat, expanded: Bool = true) -> CGFloat {
         guard pixels.width > 0, pixels.height > 0 else { return 1 }
-        let limit = pixels.height > pixels.width ? portraitMaxHeight : landscapeMaxHeight
-        return min(maxPreviewWidth / pixels.width, min(limit, availableHeight) / pixels.height, 1)
+        let portrait = pixels.height > pixels.width
+        let limit = expanded ? (portrait ? portraitMaxHeight : landscapeMaxHeight)
+                             : (portrait ? compactPortraitMaxHeight : compactLandscapeMaxHeight)
+        let width = expanded ? maxPreviewWidth : compactMaxWidth
+        return min(width / pixels.width, min(limit, availableHeight) / pixels.height, 1)
     }
 
-    static func previewSize(pixels: CGSize, availableHeight: CGFloat) -> CGSize {
-        let factor = factor(pixels: pixels, availableHeight: availableHeight)
+    static func previewSize(pixels: CGSize, availableHeight: CGFloat, expanded: Bool = true) -> CGSize {
+        let factor = factor(pixels: pixels, availableHeight: availableHeight, expanded: expanded)
         return CGSize(width: pixels.width * factor, height: pixels.height * factor)
     }
 

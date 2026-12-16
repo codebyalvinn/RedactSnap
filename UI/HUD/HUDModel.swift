@@ -12,6 +12,8 @@ final class HUDModel: ObservableObject {
     @Published private(set) var copyCount = 0
     /// Pratinjau disembunyikan selagi transisi membawanya ke jendela.
     @Published var isPreviewHidden = false
+    /// Ringkas secara default; membesar saat kursor di atas HUD (untuk mengoreksi kotak dan menambah blur).
+    @Published var isExpanded = false
 
     private var original: CGImage?
     private let scale: CGFloat

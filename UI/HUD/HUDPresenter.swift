@@ -29,13 +29,15 @@ final class HUDPresenter {
     }
 
     /// Genie Quick-HUD selalu menuju pojok kanan-bawah layar (tempat HUD berada).
-    private func genieTarget(fallback: CGPoint) -> CGPoint {
-        guard let area = (panel?.screen ?? NSScreen.main)?.visibleFrame else { return fallback }
+    private func genieTarget(fallback: CGPoint, panel target: QuickHUDPanel? = nil) -> CGPoint {
+        guard let area = ((target ?? panel)?.screen ?? NSScreen.main)?.visibleFrame else { return fallback }
         return GenieGeometry.destination(cornerOf: area)
     }
 
     /// `source`: area layar yang tadi diseleksi, asal transisi ke pratinjau.
     func show(_ model: HUDModel, flyingFrom source: CGRect? = nil) {
+        genie.cancel()
+        finishClosing()
         let panel = panel ?? QuickHUDPanel()
         self.panel = panel
         self.model = model
@@ -65,14 +67,33 @@ final class HUDPresenter {
         }
     }
 
+    /// Panel yang sedang menutup lewat Genie (sudah tak terlihat; dilepas saat animasi selesai).
+    private var closingPanel: QuickHUDPanel?
+
+    private func finishClosing() {
+        closingPanel?.dismiss(animated: false)
+        closingPanel = nil
+    }
+
+    /// Menutup HUD. Dengan `animated`, HUD mengerut ke pojok kanan-bawah layar (Genie yang sama dengan drag gagal).
     func dismiss(animated: Bool) {
         timer.cancel()
         flight.cancel()
         genie.cancel()
+        finishClosing()
         isDragging = false
         isCollapsed = false
-        panel?.dismiss(animated: animated)
+        let closing = panel
         panel = nil
+        if animated, !Motion.isReduced, let closing, let snapshot = closing.snapshot() {
+            closingPanel = closing
+            let target = genieTarget(fallback: NSEvent.mouseLocation, panel: closing)
+            let source = closing.frame
+            closing.setHidden(true)
+            genie.run(snapshot, source: source, target: target, reversed: false) { [weak self] in self?.finishClosing() }
+        } else {
+            closing?.dismiss(animated: animated)
+        }
         MemoryRelief.trim(after: 1.5)
     }
 
@@ -131,6 +152,11 @@ final class HUDPresenter {
 
     private func hoverChanged(_ inside: Bool) {
         guard !isDragging else { return }
+        // Ringkas saat tidak di-hover; penuh saat kursor di atasnya.
+        if let model, model.image != nil, model.isExpanded != inside {
+            model.isExpanded = inside
+            DispatchQueue.main.async { [weak self] in self?.panel?.refit(animated: true) }
+        }
         if inside {
             timer.cancel()
         } else if model?.status != .preparing {

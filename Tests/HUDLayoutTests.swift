@@ -65,3 +65,22 @@ final class HUDLayoutTests: XCTestCase {
         }
     }
 }
+
+final class HUDCompactLayoutTests: XCTestCase {
+    func testCompactIsSmallerThanExpandedAndKeepsAspect() {
+        let pixels = CGSize(width: 2880, height: 1800)
+        let compact = HUDLayout.previewSize(pixels: pixels, availableHeight: 800, expanded: false)
+        let full = HUDLayout.previewSize(pixels: pixels, availableHeight: 800, expanded: true)
+        XCTAssertLessThanOrEqual(compact.width, HUDLayout.compactMaxWidth + 0.001)
+        XCTAssertLessThanOrEqual(compact.height, HUDLayout.compactLandscapeMaxHeight + 0.001)
+        XCTAssertLessThan(compact.width, full.width)
+        XCTAssertEqual(compact.width / compact.height, pixels.width / pixels.height, accuracy: 0.001)
+    }
+
+    func testCompactPortraitIsCappedAndDefaultIsStillFullSize() {
+        let tall = HUDLayout.previewSize(pixels: CGSize(width: 600, height: 1800), availableHeight: 800, expanded: false)
+        XCTAssertLessThanOrEqual(tall.height, HUDLayout.compactPortraitMaxHeight + 0.001)
+        XCTAssertEqual(HUDLayout.previewSize(pixels: CGSize(width: 1600, height: 600), availableHeight: 800),
+                       HUDLayout.previewSize(pixels: CGSize(width: 1600, height: 600), availableHeight: 800, expanded: true))
+    }
+}

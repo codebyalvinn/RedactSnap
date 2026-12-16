@@ -52,7 +52,8 @@ final class QuickHUDPanel: NSPanel {
         setHidden(false)
         let preview = model.image.map {
             HUDLayout.previewFrame(in: target, preview: HUDLayout.previewSize(
-                pixels: CGSize(width: $0.width, height: $0.height), availableHeight: availableHeight))
+                pixels: CGSize(width: $0.width, height: $0.height), availableHeight: availableHeight,
+                expanded: model.isExpanded))
         }
 
         guard !isVisible else {
@@ -72,6 +73,25 @@ final class QuickHUDPanel: NSPanel {
             self?.invalidateShadow()
         }
         return preview
+    }
+
+    /// Ukuran isi berubah (ringkas ↔ penuh): jendela mengikuti, tetap menempel di pojok kanan-bawah.
+    func refit(animated: Bool) {
+        guard let hosting = contentView else { return }
+        hosting.layoutSubtreeIfNeeded()
+        let size = hosting.fittingSize
+        let target = NSRect(x: frame.maxX - size.width, y: frame.minY, width: size.width, height: size.height)
+        guard target != frame else { return }
+        if animated, !Motion.isReduced {
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.16
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                animator().setFrame(target, display: true)
+            }, completionHandler: { [weak self] in self?.invalidateShadow() })
+        } else {
+            setFrame(target, display: true)
+            invalidateShadow()
+        }
     }
 
     /// Disembunyikan selama drag-out tanpa ditutup, agar sumber drag tetap hidup.
