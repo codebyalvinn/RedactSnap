@@ -161,3 +161,6 @@ CPU idle (`top`, 1 sampel 30 dtk): 0,0%, idle wakeup 0. `leaks` setelah seluruh 
 
 ## 8. Status setelah H6S1
 Selesai: P0-1, P1-4 (build berikutnya; DMG 1.0.0 lama belum diganti), P2-1, P2-2, P2-3, P2-11, P3-1, P3-2, P3-5, P3-6. Sisanya tetap di fase yang tertulis. Keputusan alvin K1–K6: sesuai rekomendasi; limit Polar 3 Mac dikonfirmasi.
+
+## 9. Status setelah H6S2
+Selesai: P1-1, P1-2, P2-4, P2-6. P1-3 sebagian: 1848 → 1617 ms, sisanya waktu Vision. Angka lengkap: `docs/PERF-H6.md`.
