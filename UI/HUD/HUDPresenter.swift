@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// Siklus hidup Quick-HUD: tampil (dengan transisi), auto-dismiss 8 dtk (dijeda saat hover),
 /// bersembunyi selama drag-out, dan tutup.
@@ -77,6 +78,8 @@ final class HUDPresenter {
 
     /// Menutup HUD. Dengan `animated`, HUD mengerut ke pojok kanan-bawah layar (Genie yang sama dengan drag gagal).
     func dismiss(animated: Bool) {
+        collapseWork?.cancel()
+        collapseWork = nil
         timer.cancel()
         flight.cancel()
         genie.cancel()
@@ -150,12 +153,34 @@ final class HUDPresenter {
         }
     }
 
+    /// Morph ringkas ↔ besar: isi SwiftUI dan jendela memakai kurva dan durasi yang sama.
+    static let morph = Animation.easeInOut(duration: 0.3)
+    /// Setelah kursor keluar, HUD menunggu sebelum kembali mengecil.
+    private static let collapseDelay: TimeInterval = 1.0
+    private var collapseWork: DispatchWorkItem?
+
+    private func setExpanded(_ expanded: Bool) {
+        guard let model, model.image != nil, model.isExpanded != expanded else { return }
+        if Motion.isReduced { model.isExpanded = expanded } else { withAnimation(Self.morph) { model.isExpanded = expanded } }
+        // Jendela mengikuti ukuran isi tiap frame (dijangkarkan di pojok); ini hanya merapikan ukuran akhir.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) { [weak self] in self?.panel?.refit(animated: false) }
+    }
+
     private func hoverChanged(_ inside: Bool) {
         guard !isDragging else { return }
-        // Ringkas saat tidak di-hover; penuh saat kursor di atasnya.
-        if let model, model.image != nil, model.isExpanded != inside {
-            model.isExpanded = inside
-            DispatchQueue.main.async { [weak self] in self?.panel?.refit(animated: true) }
+        collapseWork?.cancel()
+        collapseWork = nil
+        if inside {
+            setExpanded(true)
+        } else if model?.isExpanded == true {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, !self.isDragging else { return }
+                // Kursor kembali masuk selama jeda: tetap besar.
+                if let panel = self.panel, panel.frame.contains(NSEvent.mouseLocation) { return }
+                self.setExpanded(false)
+            }
+            collapseWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.collapseDelay, execute: work)
         }
         if inside {
             timer.cancel()

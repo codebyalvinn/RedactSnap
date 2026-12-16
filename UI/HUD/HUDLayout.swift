@@ -20,18 +20,31 @@ enum HUDLayout {
     static let compactLandscapeMaxHeight: CGFloat = 140
     static let compactPortraitMaxHeight: CGFloat = 220
 
-    /// Skala aspect-fit (piksel → pt); gambar kecil tidak diperbesar.
-    static func factor(pixels: CGSize, availableHeight: CGFloat, expanded: Bool = true) -> CGFloat {
+    /// Ukuran saat di-hover (HUD Quick): jauh lebih besar dari `expanded` bawaan supaya teks kecil terbaca.
+    static let hoverMaxWidth: CGFloat = 680
+    static let hoverLandscapeMaxHeight: CGFloat = 460
+    static let hoverPortraitMaxHeight: CGFloat = 620
+
+    /// Skala aspect-fit (piksel → pt); gambar kecil tidak diperbesar. `enlarged` = ukuran hover Quick-HUD.
+    static func factor(pixels: CGSize, availableHeight: CGFloat, expanded: Bool = true, enlarged: Bool = false) -> CGFloat {
         guard pixels.width > 0, pixels.height > 0 else { return 1 }
         let portrait = pixels.height > pixels.width
-        let limit = expanded ? (portrait ? portraitMaxHeight : landscapeMaxHeight)
-                             : (portrait ? compactPortraitMaxHeight : compactLandscapeMaxHeight)
-        let width = expanded ? maxPreviewWidth : compactMaxWidth
-        return min(width / pixels.width, min(limit, availableHeight) / pixels.height, 1)
+        let limit: CGFloat, width: CGFloat
+        if !expanded {
+            limit = portrait ? compactPortraitMaxHeight : compactLandscapeMaxHeight
+            width = compactMaxWidth
+        } else if enlarged {
+            limit = portrait ? hoverPortraitMaxHeight : hoverLandscapeMaxHeight
+            width = hoverMaxWidth
+        } else {
+            limit = portrait ? portraitMaxHeight : landscapeMaxHeight
+            width = maxPreviewWidth
+        }
+        return min(width / pixels.width, min(limit, availableHeight) / pixels.height, enlarged && expanded ? 2 : 1)
     }
 
-    static func previewSize(pixels: CGSize, availableHeight: CGFloat, expanded: Bool = true) -> CGSize {
-        let factor = factor(pixels: pixels, availableHeight: availableHeight, expanded: expanded)
+    static func previewSize(pixels: CGSize, availableHeight: CGFloat, expanded: Bool = true, enlarged: Bool = false) -> CGSize {
+        let factor = factor(pixels: pixels, availableHeight: availableHeight, expanded: expanded, enlarged: enlarged)
         return CGSize(width: pixels.width * factor, height: pixels.height * factor)
     }
 

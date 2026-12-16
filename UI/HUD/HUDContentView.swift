@@ -18,7 +18,7 @@ struct HUDContentView: View {
     private var width: CGFloat {
         guard model.image != nil else { return HUDLayout.statusOnlyWidth }
         return HUDLayout.contentWidth(
-            previewWidth: HUDLayout.previewSize(pixels: pixels, availableHeight: availableHeight, expanded: model.isExpanded).width)
+            previewWidth: HUDLayout.previewSize(pixels: pixels, availableHeight: availableHeight, expanded: model.isExpanded, enlarged: true).width)
     }
 
     var body: some View {
@@ -34,6 +34,7 @@ struct HUDContentView: View {
         .padding(HUDLayout.padding)
         .frame(width: width + 2 * HUDLayout.padding)
         .background(HUDBackground(isWarning: model.status.isWarning))
+        .animation(Motion.isReduced ? nil : HUDPresenter.morph, value: model.isExpanded)
         .onChange(of: model.copyCount) { _ in pop() }
     }
 
@@ -88,8 +89,8 @@ struct HUDContentView: View {
     }
 
     private func preview(of image: CGImage) -> some View {
-        let factor = HUDLayout.factor(pixels: pixels, availableHeight: availableHeight, expanded: model.isExpanded)
-        let size = HUDLayout.previewSize(pixels: pixels, availableHeight: availableHeight, expanded: model.isExpanded)
+        let factor = HUDLayout.factor(pixels: pixels, availableHeight: availableHeight, expanded: model.isExpanded, enlarged: true)
+        let size = HUDLayout.previewSize(pixels: pixels, availableHeight: availableHeight, expanded: model.isExpanded, enlarged: true)
         return ZStack {
             // Ganti gambar dengan silang-pudar setiap clipboard ditulis ulang.
             Image(decorative: image, scale: 1)

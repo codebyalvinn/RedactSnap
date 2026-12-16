@@ -84,3 +84,15 @@ final class HUDCompactLayoutTests: XCTestCase {
                        HUDLayout.previewSize(pixels: CGSize(width: 1600, height: 600), availableHeight: 800, expanded: true))
     }
 }
+
+final class HUDEnlargedLayoutTests: XCTestCase {
+    func testHoverSizeIsLargerThanOldExpandedButCappedByAvailableHeight() {
+        let pixels = CGSize(width: 2880, height: 1800)
+        let old = HUDLayout.previewSize(pixels: pixels, availableHeight: 900, expanded: true)
+        let hover = HUDLayout.previewSize(pixels: pixels, availableHeight: 900, expanded: true, enlarged: true)
+        XCTAssertGreaterThan(hover.width, old.width)
+        XCTAssertLessThanOrEqual(hover.width, HUDLayout.hoverMaxWidth + 0.001)
+        let short = HUDLayout.previewSize(pixels: pixels, availableHeight: 200, expanded: true, enlarged: true)
+        XCTAssertLessThanOrEqual(short.height, 200.001)
+    }
+}
