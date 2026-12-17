@@ -1,6 +1,6 @@
 # Rilis 1.1.0 (H6S5, 2026-12-17)
 
-Status: **DMG siap, belum diunggah, belum ada tag.** Menunggu smoke test dan izin alvin.
+Status: **terbit 2026-12-17** di GitHub Releases (tag `v1.1.0`) dan tersambung ke tombol Download di situs, atas izin alvin. Smoke test alvin masih berjalan.
 
 | | |
 |---|---|
@@ -50,11 +50,9 @@ Unduh DMG lewat browser, bukan menyalin filenya, supaya Gatekeeper ikut teruji.
 - [ ] Editor (`E`): crop, Pixelate, Copy Text, Done
 - [ ] Aktivasi dengan license key asli → "Licensed ✓" → bertahan setelah app dibuka ulang
 
-## Setelah diunggah
+## Unduhan di web
 
-Isi di Vercel lalu deploy ulang web:
-- `NEXT_PUBLIC_DMG_DOWNLOAD_URL` = URL langsung ke DMG
-- `NEXT_PUBLIC_DMG_SHA256` = nilai SHA-256 di atas
+URL dan SHA-256 ada di `../web/src/lib/site.ts`. Bila DMG diganti, ubah keduanya bersamaan.
 
 ## Utang yang masih terbuka
 
