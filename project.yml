@@ -1,4 +1,4 @@
-# RedactSnap v1.0 — XcodeGen spec
+# RedactSnap v1.1 — XcodeGen spec
 # Rujukan: .claude/skills/xcodegen-build-loop/SKILL.md (jangan edit .xcodeproj, ubah file ini lalu `xcodegen generate`)
 # Wajib sebelum generate:  export RS_TEAM_ID=XXXXXXXXXX   (Team ID 10 karakter dari developer.apple.com)
 
@@ -14,8 +14,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "2"
     MACOSX_DEPLOYMENT_TARGET: "13.0"
     SWIFT_VERSION: "5.0"                    # ASUMSI: Swift 5 mode agar callback AppKit/Carbon tidak tersandung strict concurrency Swift 6
     DEVELOPMENT_TEAM: ${RS_TEAM_ID}
@@ -87,10 +87,13 @@ targets:
         Release:
           ONLY_ACTIVE_ARCH: NO
           CODE_SIGN_STYLE: Manual
-          CODE_SIGN_IDENTITY: "Developer ID Application"
-          OTHER_CODE_SIGN_FLAGS: "--timestamp"
+          # Ad-hoc (keputusan alvin 2026-12-16): sertifikat Apple Development memuat email pribadi.
+          # Bila sudah punya Developer ID: "Developer ID Application" + OTHER_CODE_SIGN_FLAGS "--timestamp".
+          CODE_SIGN_IDENTITY: "-"
+          DEVELOPMENT_TEAM: ""
           CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO    # tanpa ini Xcode menyisipkan get-task-allow (proses lain bisa membaca memori app)
           DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+          DEPLOYMENT_POSTPROCESSING: YES            # tanpa ini simbol tidak dipotong saat `build`, dan path /Users/<nama> ikut ke DMG
           STRIP_INSTALLED_PRODUCT: YES
     scheme:
       testTargets:

@@ -265,7 +265,7 @@ Instance uji dipicu lewat menu/Accessibility, **bukan** `⌘⇧X`, agar tidak me
 | Persetujuan visual H4S2/H4S3a | Shelf, flyout, kartu melengkung, bingkai kaca, Genie ke ikon, Recall HUD |
 | Ukur ulang RAM | Setelah revisi UI kartu melengkung (blur ganda per kartu bisa menambah memori) |
 | Lisensi produksi | Nilai produksi sudah diisi (`d80e7ff`); aktivasi dengan key asli belum diuji |
-| Notarisasi | **Tidak ada** (user tidak punya Developer ID): DMG v1.0.0 ditandatangani Apple Development; pengguna memakai Open Anyway |
+| Notarisasi | **Tidak ada** (user tidak punya Developer ID): DMG 1.1.0 ad-hoc tanpa sertifikat; pengguna memakai Open Anyway. Lihat `RELEASE-1.1.0.md` |
 | AppIcon | Usulan saya (mata dicoret putih, gradien biru `Brand`) menunggu persetujuan |
 | Open at Login | Hanya diuji unit (versi tiruan); belum dicoba di sistem nyata karena mengubah Login Items user. Cek manual: nyalakan di flyout, lihat System Settings › Login Items |
 | Uji tertunda | Gerak animasi Genie (ke/dari ikon), kekuatan distorsi saat scroll, Multi-monitor, layar non-Retina, VM macOS 13 (fallback `SCStream`), Reduce Motion secara visual, HUD gagal OCR, drag ke app pihak ketiga, pengaturan "On quit" saat quit sungguhan, panel di layar kedua |

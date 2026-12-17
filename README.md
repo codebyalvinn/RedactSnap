@@ -4,12 +4,12 @@
 Tekan `⌘⇧X`, pilih area, dan RedactSnap otomatis memblur email, API key, nomor telepon, nomor kartu, dan alamat IP, lalu langsung menyalinnya ke clipboard. Semua diproses 100% di Mac Anda.
 
 - Native macOS 13 Ventura+ · Universal Binary (Apple Silicon & Intel)
-- Menu bar only (tanpa ikon Dock) · **v1.0 belum dinotarisasi** (lihat "Instal" di bawah)
-- Sekali beli $12–15, tanpa langganan, tanpa akun
+- Menu bar only (tanpa ikon Dock) · **belum dinotarisasi** (lihat "Instal" di bawah)
+- Sekali beli $9.99 untuk 3 Mac, termasuk setiap update; tanpa langganan, tanpa akun
 
 ---
 
-## Fitur inti v1.0
+## Fitur v1.1
 
 | Fitur | Keterangan |
 |---|---|
@@ -21,9 +21,10 @@ Tekan `⌘⇧X`, pilih area, dan RedactSnap otomatis memblur email, API key, nom
 | Drag-out | Seret pratinjau langsung ke Slack, Chrome, Discord, WhatsApp, atau Finder. |
 | Snap Shelf | Klik ikon menu bar: riwayat snap (terenkripsi, hapus otomatis) dalam deretan kartu yang di-scroll ke samping. Klik = salin ulang, drag = kirim ke app. |
 | Recall HUD | `⌥⌘X` membuka lagi hasil terakhir; `←` `→` untuk menelusuri riwayat. |
+| Editor | Ikon Edit atau `E`: crop, Blur/Pixelate/Solid Bar, Sensor Teks, salin teks tanpa bagian tersensor, pena, marker, panah, kotak, sorot, color picker, zoom. |
 | Open at Login | Opsional, aktifkan dari `menu ›`. |
 
-Rencana berikutnya: **v1.1 Editor** (crop, sensor manual Blur/Pixelate/Solid Bar, salin teks tanpa teks tersensor, anotasi ringan; ikon Edit di Snap Shelf, Quick-HUD, dan Recall HUD) → **v1.2 Snap Scroll**. Belum direncanakan: onboarding multi-halaman, shortcut kustom. Detail: [`docs/EDITOR-SPEC.md`](docs/EDITOR-SPEC.md), [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) §6–§7.
+Rencana berikutnya: **v1.2 Snap Scroll** (belum dispesifikasikan). Ide lain: [`docs/BACKLOG.md`](docs/BACKLOG.md).
 
 ---
 
@@ -111,7 +112,7 @@ footprint -p RedactSnap | grep -i "phys_footprint"
 Ukur 10 dtk setelah HUD tertutup, setelah ≥ 10 kali redaksi berturut-turut.
 
 ### Instal (DMG tanpa notarisasi)
-v1.0.0 dirilis tanpa notarisasi Apple (membutuhkan Apple Developer Program berbayar, belum tersedia). Buka `RedactSnap-1.0.0.dmg`, seret RedactSnap ke Applications. Saat pertama dibuka macOS menolak dengan "unidentified developer": buka **System Settings › Privacy & Security › Open Anyway** (atau klik kanan app › Open), lalu berikan izin Screen Recording. Perilaku app tidak berbeda; hanya Gatekeeper yang meminta konfirmasi sekali.
+Rilis belum dinotarisasi Apple (membutuhkan Apple Developer Program berbayar). Buka `RedactSnap-1.1.0.dmg`, seret RedactSnap ke Applications. Saat pertama dibuka macOS menolak: buka **System Settings › Privacy & Security › Open Anyway**, lalu berikan izin Screen Recording. Catatan rilis: [`docs/RELEASE-1.1.0.md`](docs/RELEASE-1.1.0.md).
 
 ### 5. Rilis (notarized DMG, bila sudah punya Developer ID)
 Ikuti `.claude/skills/macos-notarize-dmg/SKILL.md`. Ringkasnya: archive Release → export Developer ID → `xcrun notarytool submit --wait` → `xcrun stapler staple` → DMG → notarize + staple DMG.
@@ -124,14 +125,7 @@ Ikuti `.claude/skills/macos-notarize-dmg/SKILL.md`. Ringkasnya: archive Release 
 
 ## Lanjutan pengembangan (untuk Claude Code)
 
-Sesi berikutnya adalah **H4S3a**, lalu **H4S3b** (notarisasi). Sebelum menulis kode:
-
-1. Baca `CLAUDE.md` (aturan + milestone H4S3a), lalu **`docs/SHELF-SPEC.md`** (spesifikasi lengkap + DoD).
-2. Acuan visual interaktif: https://claude.ai/artifact/5syWigSR2kKBZTEW7eLmHU (bukan kode; jangan disalin).
-3. Pakai ulang komponen yang ada: `MenuPanel`/`MenuPanelController` (shelf + flyout, logika hover Guide), `DragSourceNSView`/`DragFileStore` (drag), `GenieAnimator`/`GenieGeometry` (Genie ke kursor, dan terbalik ke ikon menu bar saat drop gagal), `SnapHistory`/`SnapStore` (riwayat).
-4. Jangan menambah fitur di luar SHELF-SPEC.md sebelum DMG notarized jadi; ide baru → `docs/BACKLOG.md`.
-
-**Setelah v1.0 (tag `v1.0.0`):** Editor v1.1. Tempel prompt dari [`docs/EDITOR-PROMPT.md`](docs/EDITOR-PROMPT.md) ke Claude Code; satu sesi per milestone (H5S1–H5S5), setiap sesi berhenti untuk persetujuan.
+Aturan, scope, dan status setiap sesi ada di `CLAUDE.md` (§3 Log progres). Ide baru → `docs/BACKLOG.md`.
 
 ## Lisensi & pembelian
 - Trial: 20 redaksi gratis, lalu masukkan license key dari email pembelian lewat menu **Enter License Key…**.

@@ -234,7 +234,7 @@ DoD kumulatif: build 0 warning baru, semua test hijau, RAM idle Release < 50 MB 
 | H6S4b-HF | ◐ | – | Web: tangan SVG berbasis rangka terpasang di demo pintasan dan Recall (F1–F4 tanpa berhenti, izin alvin 2026-12-16). Menunggu penilaian bentuk oleh alvin dan cek Safari. Long task CPU 4× masih di atas 50 ms (72 ms). |
 | H6S4 tambahan | ◐ | – | Web 2026-12-17: checkout baru (lembar order, embed Polar 0.6.1, `/thanks`) dan diagram segitiga pengganti tangan (`../web/docs/CHECKOUT-PROMPT.md`, `REACH-DIAGRAM-PROMPT.md`). Belum: pembayaran sandbox dan Success URL oleh alvin, Safari/Firefox/ponsel. |
 | H6S4c | ◐ | – | Web: SEO/OG/JSON-LD diperiksa, checklist `../web/docs/POLAR-TEST.md`. Lighthouse desktop 100/100/100/100; mobile Performance 56–86 di mesin sibuk (target 95 belum tercapai), lainnya 100. Catatan: `../web/docs/CATATAN-ALVIN.md`. Belum: uji bayar sandbox dan produksi oleh alvin. |
-| H6S5 | ☐ | – | Rilis 1.1.0 (tanpa notarisasi), menutup H5S5 |
+| H6S5 | ◐ | 35 MB | `docs/RELEASE-1.1.0.md`. DMG 1.1.0 universal, ad-hoc, entitlements kosong, tanpa path/email/Team ID (simbol kini dipotong: `DEPLOYMENT_POSTPROCESSING`). `spctl`: rejected (diharapkan). 247 test hijau, 0 warning kode. App dari DMG jalan di arm64 dan Rosetta (RAM 35/32 MB 25 dtk setelah launch, 0 leak, 0 koneksi). Uji update: build ad-hoc berikutnya tidak bisa membaca kunci riwayat tanpa dialog Keychain. Belum: smoke test dan aktivasi key asli oleh alvin, Leaks 5 menit + latensi ulang setelah H6S3, unggah DMG, tag. |
 
 ---
 
