@@ -1,3 +1,5 @@
+> **Digantikan 2026-12-17** oleh `web/docs/REACH-DIAGRAM-PROMPT.md`: tangan dihapus dari situs. Jangan dijalankan lagi.
+
 # Prompt perbaikan: tangan di demo shortcut (⌘⇧X vs ⇧⌘4)
 
 > Tempel blok di bawah ke Claude Code (Opus) di folder `web/` repo RedactSnap. Default = **Opsi A (SVG prosedural)**. Bila alvin memilih three.js, ganti baris `OPSI:` menjadi `B`.

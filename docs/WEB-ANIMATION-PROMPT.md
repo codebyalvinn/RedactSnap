@@ -66,10 +66,10 @@ Yang **tidak** diambil: aset, kode, model 3D, copy, warna, tipografi, nama, humo
 Menunjukkan secara visual bahwa pintasan RedactSnap berada dalam satu jangkauan tangan kiri di dua baris bawah, sedangkan pintasan bawaan ⇧⌘4 menuntut jari meraih baris angka, lalu masih ada langkah memilih area dan **tanpa redaksi otomatis**. Ini ilustrasi ergonomi, bukan uji kecepatan.
 
 ### 3.2 Komponen
-- `mockups/MacKeyboard.tsx`: SVG keyboard ANSI MacBook **separuh kiri** (cukup: baris angka `` ` 1 2 3 4 5 6 ``, `Q…Y`, `A…H`, `⇧ Z X C V B`, `fn ⌃ ⌥ ⌘ space`). Satuan 1u = 1 tombol. Lebar: `⇧` kiri 2,25u; `⌘` 1,25u; lainnya 1u; jarak antartombol 0,1u. Geometri dari array data (`keyboardLayout.ts`), bukan path tangan. Label tombol: simbol + teks kecil (`⌘ command`, `⇧ shift`), system font. Props: `pressed: MotionValue<number>[]` atau `highlight: KeyId[]`.
-- `mockups/Keycap` (pakai ulang `<Kbd>` bila ada untuk teks; di SVG dibuat `<g>`): dua layer, permukaan dan bayangan. Tekan = permukaan `translateY(+2px)` + layer glow aksen opacity 0→1 + bayangan opacity 1→0,4. Tanpa animasi warna.
-- `mockups/Hand.tsx` (diganti 2026-12-16, lihat `HAND-FIX-PROMPT.md` Opsi A): tangan kiri SVG dari rangka. `hand/handRig.ts` = tulang, pose, dan penempatan ujung jari dari `keyboardLayout.ts`; `hand/handShape.ts` = kulit, kuku, lipatan, lengan baju. `KeyOverlay.tsx` menggambar ulang cincin dan label tombol tertekan di atas tangan; tanpa titik kontak. Panjang jari tengah 4,7u (skala nyata, bukan 1,9u seperti di prompt: dengan 1,9u telunjuk tidak bisa mencapai 4).
-- `mockups/ReachLine.tsx`: garis putus-putus antar pusat tombol yang ditekan + label jarak dalam **satuan tombol** yang dihitung dari geometri `keyboardLayout.ts` (mis. "≈ 1 key apart"). Angka ini fakta geometri diagram, boleh ditampilkan dengan catatan kecil "measured on this diagram (MacBook ANSI layout)". Hitung lewat fungsi, jangan ditulis manual.
+- **Diganti 2026-12-17** oleh `web/docs/REACH-DIAGRAM-PROMPT.md`: tangan, keyboard datar, dan ReachLine dihapus.
+- `mockups/MacBookDeck.tsx`: SVG potongan kiri deck MacBook silver (engsel, baris fungsi setengah tinggi, keycap hitam, trackpad, pudar ke kanan). Geometri dari `keyboardLayout.ts` (1u = 1 tombol, jarak 0,1u). Tekan = keycap turun + lapisan aksen opacity 0→1.
+- `mockups/ReachTriangle.tsx`: segitiga putus-putus antar tiga tombol, titik sudut, label jari, chip jarak. Jarak = pusat ⌘ ke tombol terakhir lewat `keyDistance` (≈ 1 dan ≈ 4.1), jangan ditulis manual. Titik di tombol huruf digeser ke sepertiga bawah; di ⌥ ke bawah simbolnya.
+- `mockups/ReachDiagram.tsx`: menyatukan keduanya + lini masa tiap pintasan (`redactsnapReach`, `builtInReach`, `recallReach`).
 - `sections/story/ShortcutScene.tsx`: dua panel berdampingan (desktop) / atas-bawah (mobile), label "RedactSnap" vs "Built-in screenshot".
 
 ### 3.3 Penempatan jari (tangan kiri)
@@ -89,8 +89,8 @@ Simpan di `site.ts`: `builtInScreenshot = { keys: ["⇧","⌘","4"], savesTo: "D
 ### 3.5 Koreografi (desktop, scene di-pin 300vh, progres p 0–1)
 | p | Panel kiri: RedactSnap | Panel kanan: Built-in |
 |---|---|---|
-| 0,00–0,10 | Keyboard + tangan masuk: `opacity 0→1`, `y 24→0`, `rotateX 18°→8°` (kamera sedikit miring), `ease.outExpo` | Sama, sinkron |
-| 0,10–0,30 | Jari mendarat berurutan ⇧ → ⌘ → X (offset 0,03 p per jari ≈ 60 ms bila diputar sebagai loop); keycap tertekan; ReachLine muncul "≈ 1 key apart" (angka dari fungsi) | Telapak bergeser naik (`translateY −1,6u`), telunjuk `scaleY 1→1,25` + `rotate −12°` meraih 4; ⇧ dan ⌘ tertekan; ReachLine panjang ke 4 |
+| 0,00–0,10 | Deck masuk: `opacity 0→1`, `y 24→0`, `rotateX 18°→8°` (kamera sedikit miring), `ease.outExpo` | Sama, sinkron |
+| 0,10–0,36 | Tombol tertekan berurutan ⇧ → ⌘ → X; tiap tombol memunculkan titiknya, sisi segitiga digambar dari titik ke titik; lalu isi, chip "≈ 1 key apart", dan label jari muncul | Sama untuk ⇧ → ⌘ → 4; sisi menuju 4 digambar lebih lama, sebanding panjangnya; chip "≈ 4.1 keys apart" |
 | 0,30–0,45 | Tahan; layar mini di atas keyboard: crosshair muncul | Tahan; crosshair muncul |
 | 0,45–0,70 | Seleksi area → token sensitif langsung tertutup kotak blur bertahap (pakai ulang `RedactToken`), badge "Copied ✓" | Seleksi area → thumbnail di pojok, file "Screenshot … .png" mendarat di desktop mini; token **tetap terbaca** dengan ikon peringatan kecil (warna `warn`) |
 | 0,70–0,90 | Caption final muncul | Caption final + chip "+⌃ to copy" |
@@ -101,12 +101,12 @@ Caption (Inggris, jujur):
 - Kanan: "**⇧⌘4** — reach for the number row, select, then redact by hand. Saves to Desktop unless you add **⌃**."
 - Catatan kecil di bawah: "Illustration. Built-in behavior per Apple Support."
 
-Versi loop (mobile & mode hover desktop): siklus 4,0 dtk, keyframe waktu = p × 4,0 dtk; jari: tekan 120 ms `spring.snappy`, tahan 250 ms, lepas 160 ms; tombol Pause/Replay; berhenti di luar viewport. Reduced motion: dua gambar statis (tangan dalam posisi tekan + ReachLine + caption), tanpa loop.
+Versi loop (mobile & mode hover desktop): siklus 4,0 dtk, keyframe waktu = p × 4,0 dtk; jari: tekan 120 ms `spring.snappy`, tahan 250 ms, lepas 160 ms; tombol Pause/Replay; berhenti di luar viewport. Reduced motion: dua diagram statis lengkap (tombol tertekan + segitiga + chip + label), tanpa loop.
 
 Interaksi (widget kecil ala oryzo): saat scene terlihat, menekan ⌘⇧X sungguhan di keyboard pengguna **tidak boleh dicegat** (itu pintasan app sungguhan bila terpasang). Sebagai gantinya, keycap di diagram bisa diklik/disentuh (`button`, `aria-label="Press Command"`), dan bila ketiganya aktif, animasi panel kiri dimainkan.
 
 ### 3.6 Pakai ulang untuk ⌥⌘X
-`MacKeyboard` + `Hand` dipakai lagi kecil di scene Recall (⌥ dan ⌘ bersebelahan di baris bawah, X satu baris di atas). Tanpa panel pembanding.
+`ReachDiagram` dipakai lagi kecil, tanpa label, di scene Recall (⌥ dan ⌘ bersebelahan di baris bawah, X satu baris di atas). Tanpa panel pembanding.
 
 ---
 
@@ -152,7 +152,7 @@ Konvensi: `StoryScene` = kontainer `relative h-[Nvh]` + anak `sticky top-0 h-[10
 - **Caption:** "Snap Shelf keeps your recent redacted snaps, encrypted on your Mac. Drag one straight into a chat."
 
 ### 4.7 Recall HUD ⌥⌘X (pin 120vh)
-- **Frame:** `0–0.3` keyboard kecil + tangan (§3.6) menekan ⌥⌘X; `0.3–0.5` Recall HUD muncul (`duration.hud`); `0.5–1` entri berganti dengan `←`/`→` (keycap panah menyala, kartu `translateX` + opacity), tanpa kotak toggle (sesuai SHELF-SPEC: Recall tidak punya kotak toggle).
+- **Frame:** `0–0.3` keyboard kecil + segitiga (§3.6) menekan ⌥⌘X; `0.3–0.5` Recall HUD muncul (`duration.hud`); `0.5–1` entri berganti dengan `←`/`→` (keycap panah menyala, kartu `translateX` + opacity), tanpa kotak toggle (sesuai SHELF-SPEC: Recall tidak punya kotak toggle).
 - **Caption:** "Missed it? ⌥⌘X brings back your recent snaps from the keyboard."
 
 ### 4.8 Editor (pin 340vh, lalu sandbox)
