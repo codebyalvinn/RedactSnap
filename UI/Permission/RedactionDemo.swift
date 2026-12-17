@@ -19,15 +19,12 @@ struct RedactionDemo: View {
         .rotationEffect(.degrees(-2))
         .shadow(color: Brand.blue.opacity(0.18), radius: 14, y: 8)
         .accessibilityHidden(true)
-        .onAppear {
-            guard !Motion.isReduced else {
-                isRedacted = true
-                return
-            }
-            withAnimation(.easeInOut(duration: 1.1).delay(0.6).repeatForever(autoreverses: true)) {
-                isRedacted = true
-            }
-        }
+        .task { isRedacted = true }
+    }
+
+    /// Dibatasi ke teks rahasia saja, lihat GlassBackdrop.
+    private var loop: Animation? {
+        Motion.isReduced ? nil : .easeInOut(duration: 1.1).delay(0.6).repeatForever(autoreverses: true)
     }
 
     private func bar(width: CGFloat) -> some View {
@@ -47,5 +44,6 @@ struct RedactionDemo: View {
                     .scaleEffect(isRedacted ? 1 : 1.25)
                     .opacity(isRedacted ? 1 : 0)
             )
+            .animation(loop, value: isRedacted)
     }
 }

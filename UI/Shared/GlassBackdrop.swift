@@ -17,11 +17,11 @@ struct GlassBackdrop: View {
             }
         }
         .ignoresSafeArea()
-        .onAppear {
+        // Hanya semburat yang bergerak, dan baru setelah tata letak awal selesai. `withAnimation` berulang di
+        // `onAppear` ikut menganimasikan tata letak jendela: seluruh isinya mengambang naik turun.
+        .task {
             guard !Motion.isReduced else { return }
-            withAnimation(.easeInOut(duration: 7).repeatForever(autoreverses: true)) {
-                isDrifting = true
-            }
+            isDrifting = true
         }
     }
 
@@ -32,6 +32,7 @@ struct GlassBackdrop: View {
                                  center: .center, startRadius: 0, endRadius: size / 2))
             .frame(width: size, height: size)
             .offset(x: x, y: y)
+            .animation(.easeInOut(duration: 7).repeatForever(autoreverses: true), value: isDrifting)
             .allowsHitTesting(false)
     }
 }
