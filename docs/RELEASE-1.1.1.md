@@ -1,6 +1,6 @@
 # Rilis 1.1.1 (2026-12-17)
 
-Status: **DMG siap, belum terbit.** Dasar dan utang terbuka: `RELEASE-1.1.0.md`.
+Status: **terbit 2026-12-18** (GitHub Releases, tag `v1.1.1`, tombol Download di web), atas izin alvin. Dasar dan utang terbuka: `RELEASE-1.1.0.md`.
 
 | | |
 |---|---|
